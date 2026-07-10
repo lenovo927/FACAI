@@ -13,6 +13,7 @@ export default defineAppConfig({
     'pages/checkout/index',
     'pages/payment/index',
     'pages/payment/result/index',
+    'pages/search/index',
     'pages/login/index',
   ],
   window: {

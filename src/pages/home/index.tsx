@@ -49,7 +49,7 @@ export default function HomePage() {
       <View className={styles.header}>
         <View
           className={styles.search}
-          onClick={() => Taro.navigateTo({ url: '/pages/category/index' })}
+          onClick={() => Taro.navigateTo({ url: '/pages/search/index' })}
         >
           <Text className={styles.searchText}>搜索商品</Text>
         </View>

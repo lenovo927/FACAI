@@ -197,7 +197,15 @@ export async function mockRequest<T = any>(
     const query = parseQuery(cleanUrl);
     let list = products;
     if (query.category && query.category !== 'cat_all') {
-      list = products.filter((p) => p.category_id === query.category);
+      list = list.filter((p) => p.category_id === query.category);
+    }
+    if (query.search) {
+      const kw = query.search.toLowerCase();
+      list = list.filter((p) =>
+        p.name.toLowerCase().includes(kw) ||
+        (p.description || '').toLowerCase().includes(kw) ||
+        (p.tags || []).some((t) => t.toLowerCase().includes(kw))
+      );
     }
     const pageSize = parseInt(query.pageSize || '10');
     return delay({ list: list.slice(0, pageSize), Count: list.length }) as T;
