@@ -1,0 +1,91 @@
+@use '@/styles/variables.scss' as *;
+
+.page {
+  min-height: 100vh;
+  background: linear-gradient(180deg, #FFF9E6 0%, $color-bg-page 200rpx);
+  padding-bottom: 40rpx;
+}
+
+.header {
+  padding: $spacing-md $page-padding;
+}
+
+.search {
+  display: flex;
+  align-items: center;
+  height: 72rpx;
+  background: $color-bg-card;
+  border-radius: $radius-round;
+  padding: 0 $spacing-md;
+  box-shadow: $shadow-card;
+}
+
+.searchIcon {
+  width: 32rpx;
+  height: 32rpx;
+  margin-right: $spacing-sm;
+}
+
+.searchText {
+  font-size: $font-size-md;
+  color: $color-text-tertiary;
+}
+
+.banner {
+  margin: 0 $page-padding;
+  height: 280rpx;
+  border-radius: $radius-lg;
+  overflow: hidden;
+  box-shadow: $shadow-card;
+}
+
+.bannerImage {
+  width: 100%;
+  height: 100%;
+}
+
+.section {
+  margin-top: $spacing-lg;
+  padding: 0 $page-padding;
+}
+
+.sectionTitle {
+  font-size: $font-size-lg;
+  font-weight: $font-weight-semibold;
+  color: $color-text-primary;
+  margin-bottom: $spacing-md;
+}
+
+.categories {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.categoryItem {
+  width: 25%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-bottom: $spacing-md;
+}
+
+.categoryIcon {
+  width: 88rpx;
+  height: 88rpx;
+  border-radius: $radius-round;
+  background: $color-bg-card;
+  box-shadow: $shadow-card;
+  @include flex-center;
+  margin-bottom: $spacing-xs;
+}
+
+.categoryName {
+  font-size: $font-size-sm;
+  color: $color-text-secondary;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: $spacing-md;
+}

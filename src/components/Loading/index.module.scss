@@ -1,0 +1,21 @@
+@use '@/styles/variables.scss' as *;
+
+.loading {
+  @include flex-center;
+  padding: $spacing-xl 0;
+}
+
+.spinner {
+  width: 48rpx;
+  height: 48rpx;
+  border: 4rpx solid $color-border;
+  border-top-color: $color-primary;
+  border-radius: $radius-round;
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

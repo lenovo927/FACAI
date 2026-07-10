@@ -1,0 +1,50 @@
+@use '@/styles/variables.scss' as *;
+
+.page {
+  display: flex;
+  height: 100vh;
+  background: $color-bg-page;
+}
+
+.sidebar {
+  width: 200rpx;
+  height: 100%;
+  background: $color-bg-card;
+}
+
+.sideItem {
+  padding: $spacing-md $spacing-sm;
+  text-align: center;
+  font-size: $font-size-md;
+  color: $color-text-secondary;
+  position: relative;
+}
+
+.sideItemActive {
+  background: $color-bg-page;
+  color: $color-primary;
+  font-weight: $font-weight-semibold;
+  &::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 6rpx;
+    height: 32rpx;
+    background: $color-primary;
+    border-radius: 0 4rpx 4rpx 0;
+  }
+}
+
+.content {
+  flex: 1;
+  padding: $spacing-md;
+  overflow: hidden;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: $spacing-md;
+}

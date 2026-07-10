@@ -1,0 +1,118 @@
+@use '@/styles/variables.scss' as *;
+
+.page {
+  min-height: 100vh;
+  background: $color-bg-page;
+  padding-bottom: 160rpx;
+}
+
+.card {
+  background: $color-bg-card;
+  padding: $spacing-md $page-padding;
+  margin-bottom: $spacing-sm;
+}
+
+.address {
+  display: flex;
+  align-items: center;
+}
+
+.addressInfo {
+  flex: 1;
+}
+
+.addressName {
+  font-size: $font-size-md;
+  color: $color-text-primary;
+  font-weight: $font-weight-medium;
+  margin-bottom: $spacing-xs;
+}
+
+.addressDetail {
+  font-size: $font-size-sm;
+  color: $color-text-secondary;
+}
+
+.arrow {
+  color: $color-text-tertiary;
+  font-size: $font-size-md;
+}
+
+.sectionTitle {
+  font-size: $font-size-md;
+  font-weight: $font-weight-semibold;
+  color: $color-text-primary;
+  margin-bottom: $spacing-md;
+}
+
+.item {
+  display: flex;
+  margin-bottom: $spacing-md;
+}
+
+.thumb {
+  width: 140rpx;
+  height: 140rpx;
+  border-radius: $radius-sm;
+  background: $color-bg-hover;
+  margin-right: $spacing-sm;
+}
+
+.info {
+  flex: 1;
+  min-width: 0;
+}
+
+.name {
+  @include text-ellipsis;
+  font-size: $font-size-md;
+  color: $color-text-primary;
+  margin-bottom: $spacing-xs;
+}
+
+.sku {
+  font-size: $font-size-sm;
+  color: $color-text-tertiary;
+}
+
+.sub {
+  font-size: $font-size-sm;
+  color: $color-text-tertiary;
+}
+
+.totalRow {
+  display: flex;
+  justify-content: space-between;
+  padding: $spacing-sm 0;
+  font-size: $font-size-md;
+  color: $color-text-secondary;
+}
+
+.totalRowStrong {
+  color: $color-text-primary;
+  font-weight: $font-weight-semibold;
+}
+
+.footer {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: $spacing-sm $page-padding calc($spacing-sm + env(safe-area-inset-bottom));
+  background: $color-bg-card;
+  box-shadow: $shadow-float;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.payBtn {
+  @include button-reset;
+  width: 280rpx;
+  height: $button-height-lg;
+  border-radius: $radius-button;
+  background: linear-gradient(135deg, $color-primary 0%, $color-primary-dark 100%);
+  color: $color-text-white;
+  font-size: $font-size-md;
+  font-weight: $font-weight-semibold;
+}

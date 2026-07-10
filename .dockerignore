@@ -1,0 +1,45 @@
+# 依赖目录
+node_modules/
+dist/
+
+# IDE配置
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# 系统文件
+.DS_Store
+Thumbs.db
+
+# Git相关
+.git/
+.gitignore
+
+# 日志文件
+*.log
+npm-debug.log*
+
+# 环境变量（敏感信息）
+.env
+.env.local
+.env.*.local
+
+# 测试文件
+coverage/
+.nyc_output/
+
+# 文档和临时文件
+README.md
+*.md
+!.env.example
+
+# 构建缓存
+.cache/
+.parcel-cache/
+.eslintcache
+
+# Docker相关（避免递归）
+Dockerfile*
+docker-compose*.yml
+.dockerignore

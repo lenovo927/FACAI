@@ -1,0 +1,111 @@
+@use '@/styles/variables.scss' as *;
+
+.page {
+  min-height: 100vh;
+  background: $color-bg-page;
+}
+
+.header {
+  background: linear-gradient(135deg, $color-primary 0%, $color-primary-dark 100%);
+  padding: $spacing-xl $page-padding calc($spacing-xl + env(safe-area-inset-top));
+  display: flex;
+  align-items: center;
+}
+
+.avatar {
+  width: 120rpx;
+  height: 120rpx;
+  border-radius: $radius-round;
+  background: rgba(255, 255, 255, 0.3);
+  @include flex-center;
+  margin-right: $spacing-md;
+}
+
+.avatarText {
+  font-size: $font-size-xxl;
+  color: $color-text-white;
+}
+
+.userInfo {
+  flex: 1;
+}
+
+.nickname {
+  font-size: $font-size-xl;
+  font-weight: $font-weight-semibold;
+  color: $color-text-white;
+  margin-bottom: $spacing-xs;
+}
+
+.phone {
+  font-size: $font-size-sm;
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.menu {
+  background: $color-bg-card;
+  border-radius: $radius-lg;
+  margin: -32rpx $page-padding $spacing-md;
+  padding: $spacing-md 0;
+  box-shadow: $shadow-card;
+  display: flex;
+}
+
+.menuItem {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.menuIcon {
+  width: 64rpx;
+  height: 64rpx;
+  border-radius: $radius-round;
+  background: $color-tag-bg;
+  @include flex-center;
+  margin-bottom: $spacing-xs;
+  font-size: $font-size-lg;
+}
+
+.menuText {
+  font-size: $font-size-sm;
+  color: $color-text-secondary;
+}
+
+.list {
+  background: $color-bg-card;
+  border-radius: $radius-lg;
+  margin: 0 $page-padding;
+  overflow: hidden;
+}
+
+.listItem {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: $spacing-md $page-padding;
+  border-bottom: 1rpx solid $color-divider;
+}
+
+.listText {
+  font-size: $font-size-md;
+  color: $color-text-primary;
+}
+
+.listArrow {
+  color: $color-text-tertiary;
+  font-size: $font-size-md;
+}
+
+.loginBtn {
+  @include button-reset;
+  margin: $spacing-xl auto;
+  width: 400rpx;
+  height: $button-height-lg;
+  border-radius: $radius-button;
+  background: linear-gradient(135deg, $color-primary 0%, $color-primary-dark 100%);
+  color: $color-text-white;
+  font-size: $font-size-md;
+  font-weight: $font-weight-semibold;
+}

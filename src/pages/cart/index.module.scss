@@ -1,0 +1,121 @@
+@use '@/styles/variables.scss' as *;
+
+.page {
+  min-height: 100vh;
+  background: $color-bg-page;
+  padding-bottom: 160rpx;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  background: $color-bg-card;
+  padding: $spacing-md $page-padding;
+  margin-bottom: $spacing-sm;
+}
+
+.checkbox {
+  width: 40rpx;
+  height: 40rpx;
+  border-radius: $radius-round;
+  border: 2rpx solid $color-border;
+  margin-right: $spacing-sm;
+  @include flex-center;
+}
+
+.checkboxActive {
+  background: $color-primary;
+  border-color: $color-primary;
+}
+
+.thumb {
+  width: 160rpx;
+  height: 160rpx;
+  border-radius: $radius-sm;
+  background: $color-bg-hover;
+  margin-right: $spacing-sm;
+}
+
+.info {
+  flex: 1;
+  min-width: 0;
+}
+
+.name {
+  @include text-ellipsis;
+  font-size: $font-size-md;
+  color: $color-text-primary;
+  margin-bottom: $spacing-xs;
+}
+
+.sku {
+  font-size: $font-size-sm;
+  color: $color-text-tertiary;
+  margin-bottom: $spacing-xs;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.quantity {
+  display: flex;
+  align-items: center;
+}
+
+.qtyBtn {
+  width: 48rpx;
+  height: 48rpx;
+  @include flex-center;
+  background: $color-bg-hover;
+  border-radius: $radius-sm;
+  font-size: $font-size-md;
+}
+
+.qtyValue {
+  width: 64rpx;
+  text-align: center;
+  font-size: $font-size-md;
+}
+
+.delete {
+  font-size: $font-size-sm;
+  color: $color-error;
+  margin-left: $spacing-sm;
+}
+
+.footer {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: $spacing-sm $page-padding calc($spacing-sm + env(safe-area-inset-bottom));
+  background: $color-bg-card;
+  box-shadow: $shadow-float;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.total {
+  font-size: $font-size-md;
+  color: $color-text-primary;
+}
+
+.totalPrice {
+  color: $color-price;
+  font-weight: $font-weight-semibold;
+}
+
+.checkout {
+  @include button-reset;
+  width: 240rpx;
+  height: $button-height-lg;
+  border-radius: $radius-button;
+  background: linear-gradient(135deg, $color-primary 0%, $color-primary-dark 100%);
+  color: $color-text-white;
+  font-size: $font-size-md;
+  font-weight: $font-weight-semibold;
+}

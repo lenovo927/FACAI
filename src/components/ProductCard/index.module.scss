@@ -1,0 +1,36 @@
+@use '@/styles/variables.scss' as *;
+
+.card {
+  background: $color-bg-card;
+  border-radius: $radius-md;
+  overflow: hidden;
+  box-shadow: $shadow-card;
+}
+
+.image {
+  width: 100%;
+  height: 320rpx;
+  background: $color-bg-hover;
+}
+
+.content {
+  padding: $spacing-sm;
+}
+
+.name {
+  @include text-ellipsis;
+  font-size: $font-size-md;
+  color: $color-text-primary;
+  margin-bottom: $spacing-xs;
+}
+
+.meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.sales {
+  font-size: $font-size-sm;
+  color: $color-text-tertiary;
+}

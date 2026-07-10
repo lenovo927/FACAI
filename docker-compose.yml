@@ -1,0 +1,82 @@
+name: facai-platform
+
+services:
+  # MySQL 数据库服务
+  mysql:
+    image: mysql:8.0
+    container_name: facai-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: 123456
+      MYSQL_DATABASE: facai_db
+      MYSQL_CHARACTER_SET_SERVER: utf8mb4
+      MYSQL_COLLATION_SERVER: utf8mb4_unicode_ci
+      TZ: Asia/Shanghai
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./server/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+      - ./server/schema-messages.sql:/docker-entrypoint-initdb.d/02-schema-messages.sql:ro
+    command: >
+      --character-set-server=utf8mb4
+      --collation-server=utf8mb4_unicode_ci
+      --default-authentication-plugin=mysql_native_password
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    networks:
+      - facai-network
+
+  # 后端 API 服务
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    container_name: facai-backend
+    restart: unless-stopped
+    ports:
+      - "3001:3001"
+    environment:
+      NODE_ENV: production
+      PORT: 3001
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_USER: root
+      DB_PASSWORD: 123456
+      DB_NAME: facai_db
+      SMS_PROVIDER: ${SMS_PROVIDER:-}
+      ALIYUN_ACCESS_KEY_ID: ${ALIYUN_ACCESS_KEY_ID:-}
+      ALIYUN_ACCESS_KEY_SECRET: ${ALIYUN_ACCESS_KEY_SECRET:-}
+      ALIYUN_SIGN_NAME: ${ALIYUN_SIGN_NAME:-發財}
+      ALIYUN_TEMPLATE_REGISTER: ${ALIYUN_TEMPLATE_REGISTER:-}
+      ALIYUN_TEMPLATE_LOGIN: ${ALIYUN_TEMPLATE_LOGIN:-}
+      KUAIDI100_CUSTOMER: ${KUAIDI100_CUSTOMER:-}
+      KUAIDI100_KEY: ${KUAIDI100_KEY:-}
+      JWT_SECRET: ${JWT_SECRET:-facai_secret_key_2024}
+      PAYMENT_TIMEOUT_SECONDS: ${PAYMENT_TIMEOUT_SECONDS:-300}
+      WECHAT_PAY_APPID: ${WECHAT_PAY_APPID:-}
+      WECHAT_PAY_MCHID: ${WECHAT_PAY_MCHID:-}
+      WECHAT_PAY_APIV3_KEY: ${WECHAT_PAY_APIV3_KEY:-}
+      ALIPAY_APP_ID: ${ALIPAY_APP_ID:-}
+      ALIPAY_PRIVATE_KEY: ${ALIPAY_PRIVATE_KEY:-}
+    depends_on:
+      mysql:
+        condition: service_healthy
+    volumes:
+      - ./server:/app/server:ro
+    networks:
+      - facai-network
+
+# 数据卷持久化
+volumes:
+  mysql_data:
+    driver: local
+
+# 网络配置
+networks:
+  facai-network:
+    driver: bridge

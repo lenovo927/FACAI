@@ -1,0 +1,31 @@
+@use '@/styles/variables.scss' as *;
+
+.price {
+  color: $color-price;
+  font-weight: $font-weight-semibold;
+}
+
+.symbol {
+  font-size: 0.75em;
+  margin-right: 4rpx;
+}
+
+.sm {
+  font-size: $font-size-sm;
+}
+
+.md {
+  font-size: $font-size-md;
+}
+
+.lg {
+  font-size: $font-size-lg;
+}
+
+.original {
+  margin-left: $spacing-sm;
+  color: $color-price-original;
+  text-decoration: line-through;
+  font-size: 0.85em;
+  font-weight: $font-weight-normal;
+}

@@ -1,0 +1,131 @@
+@import '@/styles/variables.scss';
+
+.page {
+  min-height: 100vh;
+  background: #f5f5f5;
+  padding: 48rpx 32rpx;
+}
+
+.card {
+  background: #fff;
+  border-radius: 16rpx;
+  padding: 64rpx 32rpx;
+  text-align: center;
+  box-shadow: 0 4rpx 16rpx rgba(0, 0, 0, 0.04);
+}
+
+.icon {
+  font-size: 96rpx;
+  display: block;
+  margin-bottom: 16rpx;
+}
+
+.title {
+  display: block;
+  font-size: 40rpx;
+  font-weight: 700;
+  color: #333;
+  margin-bottom: 16rpx;
+}
+
+.amount {
+  font-size: 56rpx;
+  font-weight: 700;
+  color: #333;
+  margin-bottom: 16rpx;
+}
+
+.desc {
+  display: block;
+  font-size: 28rpx;
+  color: #999;
+}
+
+.tips {
+  margin-top: 24rpx;
+  background: #fff;
+  border-radius: 16rpx;
+  padding: 24rpx;
+  text-align: center;
+}
+
+.tipsTitle {
+  display: block;
+  font-size: 28rpx;
+  color: #333;
+  font-weight: 500;
+}
+
+.tipsText {
+  display: block;
+  font-size: 24rpx;
+  color: #999;
+  margin-top: 8rpx;
+}
+
+.mockPanel {
+  margin-top: 24rpx;
+  background: #fff;
+  border-radius: 16rpx;
+  padding: 24rpx;
+}
+
+.mockTitle {
+  display: block;
+  font-size: 28rpx;
+  color: #666;
+  margin-bottom: 16rpx;
+}
+
+.mockBtns {
+  display: flex;
+  gap: 16rpx;
+}
+
+.mockBtn {
+  flex: 1;
+  font-size: 26rpx;
+  height: 72rpx;
+  line-height: 72rpx;
+  border: none;
+  border-radius: 8rpx;
+  color: #fff;
+}
+
+.success {
+  background: #52c41a;
+}
+
+.fail {
+  background: #ff4d4f;
+}
+
+.cancel {
+  background: #faad14;
+}
+
+.actions {
+  margin-top: 48rpx;
+}
+
+.primaryBtn,
+.ghostBtn {
+  width: 100%;
+  height: 96rpx;
+  line-height: 96rpx;
+  border-radius: 48rpx;
+  font-size: 32rpx;
+  margin-bottom: 24rpx;
+  border: none;
+}
+
+.primaryBtn {
+  background: $primary-color;
+  color: #fff;
+}
+
+.ghostBtn {
+  background: #fff;
+  color: $primary-color;
+  border: 2rpx solid $primary-color;
+}

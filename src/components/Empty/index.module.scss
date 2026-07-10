@@ -1,0 +1,12 @@
+@use '@/styles/variables.scss' as *;
+
+.empty {
+  @include flex-center;
+  flex-direction: column;
+  padding: $spacing-xl 0;
+}
+
+.text {
+  font-size: $font-size-md;
+  color: $color-text-tertiary;
+}
