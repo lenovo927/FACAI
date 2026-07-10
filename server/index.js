@@ -522,7 +522,7 @@ app.get('/api/user/profile', async (req, res) => {
     }
     // 从token中提取userId
     const parts = token.split('_');
-    const userId = parts[parts.length - 1];
+    const userId = parts.slice(3).join('_');
     const rows = await query('SELECT * FROM users WHERE id = ?', [userId]);
     if (!rows.length) return res.status(404).json({ code: 404, message: '用户不存在', data: null, timestamp: Date.now() });
     const u = rows[0];
@@ -540,6 +540,36 @@ app.get('/api/user/profile', async (req, res) => {
       status: u.status,
       created_at: u.created_at,
     }, timestamp: Date.now() });
+  } catch (e) { res.status(500).json({ code: 500, message: e.message, data: null, timestamp: Date.now() }); }
+});
+
+app.put('/api/user/profile', async (req, res) => {
+  try {
+    const userId = getCurrentUserId(req);
+    if (!userId) return res.status(401).json({ code: 401, message: '请先登录', data: null, timestamp: Date.now() });
+    const { nickname, avatar } = req.body;
+    if (nickname !== undefined && (String(nickname).length > 20 || String(nickname).length < 1)) {
+      return res.status(400).json({ code: 400, message: '昵称长度应在1-20位之间', data: null, timestamp: Date.now() });
+    }
+    await query('UPDATE users SET nickname = ?, avatar = ? WHERE id = ?', [nickname, avatar || '', userId]);
+    res.json({ code: 200, message: '更新成功', data: { nickname, avatar }, timestamp: Date.now() });
+  } catch (e) { res.status(500).json({ code: 500, message: e.message, data: null, timestamp: Date.now() }); }
+});
+
+app.put('/api/user/phone', async (req, res) => {
+  try {
+    const userId = getCurrentUserId(req);
+    if (!userId) return res.status(401).json({ code: 401, message: '请先登录', data: null, timestamp: Date.now() });
+    const { phone, code } = req.body;
+    if (!phone || !/^1[3-9]\d{9}$/.test(phone)) return res.status(400).json({ code: 400, message: '请输入正确的手机号', data: null, timestamp: Date.now() });
+    const record = codeStore.get(phone);
+    if (!record || !record.verified) return res.status(400).json({ code: 400, message: '请先完成验证码验证', data: null, timestamp: Date.now() });
+    if (String(record.code) !== String(code).trim()) return res.status(400).json({ code: 400, message: '验证码错误', data: null, timestamp: Date.now() });
+    const existing = await query('SELECT id FROM users WHERE phone = ?', [phone]);
+    if (existing.length) return res.status(400).json({ code: 400, message: '该手机号已被使用', data: null, timestamp: Date.now() });
+    await query('UPDATE users SET phone = ? WHERE id = ?', [phone, userId]);
+    codeStore.delete(phone);
+    res.json({ code: 200, message: '手机号已更新', data: { phone }, timestamp: Date.now() });
   } catch (e) { res.status(500).json({ code: 500, message: e.message, data: null, timestamp: Date.now() }); }
 });
 

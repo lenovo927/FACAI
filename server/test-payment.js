@@ -198,6 +198,14 @@ async function run() {
   assert(order5.discount > 0, 'discount applied');
   console.log('17. 优惠券抵扣成功，实付', order5.totalAmount);
 
+  // 18. 用户资料编辑
+  const profileBefore = await req('GET', '/user/profile', null, auth);
+  const newNickname = '测试用户' + Date.now().toString().slice(-4);
+  await req('PUT', '/user/profile', { nickname: newNickname, avatar: 'https://example.com/avatar.png' }, auth);
+  const profileAfter = await req('GET', '/user/profile', null, auth);
+  assert(profileAfter.data.nickname === newNickname, 'profile nickname');
+  console.log('18. 用户资料编辑成功');
+
   console.log('\n✅ 支付与订单生命周期测试全部通过');
 }
 

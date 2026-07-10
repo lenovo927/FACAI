@@ -33,7 +33,7 @@ export default function MinePage() {
 
   return (
     <View className={styles.page}>
-      <View className={styles.header}>
+      <View className={styles.header} onClick={() => user && Taro.navigateTo({ url: '/pages/profile/edit/index' })}>
         <View className={styles.avatar}>
           <Text className={styles.avatarText}>{user?.nickname?.[0] || '我'}</Text>
         </View>

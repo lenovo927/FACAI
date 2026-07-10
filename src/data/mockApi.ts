@@ -198,6 +198,15 @@ export async function mockRequest<T = any>(
   if (cleanUrl === '/user/profile' && method === 'GET') {
     return delay(mockUser) as T;
   }
+  if (cleanUrl === '/user/profile' && method === 'PUT') {
+    mockUser.nickname = data.nickname ?? mockUser.nickname;
+    mockUser.avatar = data.avatar ?? mockUser.avatar;
+    return delay({ success: true }) as T;
+  }
+  if (cleanUrl === '/user/phone' && method === 'PUT') {
+    mockUser.phone = data.phone;
+    return delay({ success: true }) as T;
+  }
 
   // 分类
   if (cleanUrl === '/categories' && method === 'GET') {

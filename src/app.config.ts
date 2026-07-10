@@ -16,6 +16,7 @@ export default defineAppConfig({
     'pages/search/index',
     'pages/review/index',
     'pages/coupon/index',
+    'pages/profile/edit/index',
     'pages/login/index',
   ],
   window: {
