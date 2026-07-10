@@ -18,6 +18,10 @@ export default defineAppConfig({
     'pages/coupon/index',
     'pages/profile/edit/index',
     'pages/login/index',
+    'pages/agreement/privacy/index',
+    'pages/agreement/terms/index',
+    'pages/refund/apply/index',
+    'pages/refund/list/index',
   ],
   window: {
     backgroundTextStyle: 'light',

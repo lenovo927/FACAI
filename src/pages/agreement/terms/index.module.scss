@@ -1,0 +1,35 @@
+@use '@/styles/variables.scss' as *;
+
+.page {
+  background: $color-bg-page;
+}
+
+.card {
+  background: $color-bg-card;
+  padding: $spacing-md $page-padding 160rpx;
+}
+
+.title {
+  display: block;
+  font-size: 40rpx;
+  font-weight: 700;
+  color: $color-text-primary;
+  margin-bottom: $spacing-md;
+}
+
+.h2 {
+  display: block;
+  font-size: 32rpx;
+  font-weight: 600;
+  color: $color-text-primary;
+  margin-top: $spacing-md;
+  margin-bottom: $spacing-sm;
+}
+
+.p {
+  display: block;
+  font-size: 28rpx;
+  color: $color-text-secondary;
+  line-height: 1.7;
+  margin-bottom: $spacing-sm;
+}

@@ -1,0 +1,53 @@
+@use '@/styles/variables.scss' as *;
+
+.page {
+  background: $color-bg-page;
+}
+
+.list {
+  padding: $spacing-md $page-padding 160rpx;
+}
+
+.card {
+  background: $color-bg-card;
+  border-radius: $radius-md;
+  padding: $spacing-md;
+  margin-bottom: $spacing-md;
+}
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: $spacing-sm;
+}
+
+.type {
+  font-size: $font-size-md;
+  font-weight: $font-weight-semibold;
+  color: $color-text-primary;
+}
+
+.status {
+  font-size: $font-size-sm;
+  color: $color-primary;
+}
+
+.order,
+.reason,
+.reject,
+.amount,
+.time {
+  display: block;
+  font-size: $font-size-sm;
+  color: $color-text-secondary;
+  margin-top: $spacing-xs;
+}
+
+.reject {
+  color: #f53f3f;
+}
+
+.amount {
+  color: $color-text-primary;
+  font-weight: $font-weight-medium;
+}

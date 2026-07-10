@@ -44,10 +44,12 @@ CREATE TABLE IF NOT EXISTS product_colors (
 CREATE TABLE IF NOT EXISTS users (
   id VARCHAR(50) PRIMARY KEY,
   phone VARCHAR(20) UNIQUE NOT NULL,
+  openid VARCHAR(100) UNIQUE,
+  unionid VARCHAR(100),
   email VARCHAR(100),
   nickname VARCHAR(50) NOT NULL,
   avatar VARCHAR(500),
-  password VARCHAR(255) NOT NULL,
+  password VARCHAR(255) NOT NULL DEFAULT '',
   status ENUM('active','banned') NOT NULL DEFAULT 'active',
   ban_reason VARCHAR(500) DEFAULT NULL,
   banned_at DATETIME DEFAULT NULL,
@@ -93,7 +95,7 @@ CREATE TABLE IF NOT EXISTS orders (
   shipping_fee DECIMAL(10,2) DEFAULT 0,
   discount DECIMAL(10,2) DEFAULT 0,
   total_amount DECIMAL(10,2) NOT NULL,
-  status ENUM('pending','paid','shipping','delivered','completed','cancelled') DEFAULT 'pending',
+  status ENUM('pending','paid','shipping','delivered','completed','cancelled','refunding','refunded') DEFAULT 'pending',
   address_id VARCHAR(50),
   tracking_company VARCHAR(100) COMMENT '物流公司',
   tracking_number VARCHAR(100) COMMENT '快递单号',
@@ -181,6 +183,23 @@ CREATE TABLE IF NOT EXISTS user_coupons (
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
   FOREIGN KEY (coupon_id) REFERENCES coupons(id) ON DELETE CASCADE,
   INDEX idx_user_coupons (user_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS refunds (
+  id VARCHAR(50) PRIMARY KEY,
+  order_id VARCHAR(50) NOT NULL,
+  user_id VARCHAR(50) NOT NULL,
+  type ENUM('refund','return') NOT NULL DEFAULT 'refund',
+  reason VARCHAR(500) NOT NULL,
+  status ENUM('pending','approved','rejected','completed') DEFAULT 'pending',
+  amount DECIMAL(10,2) NOT NULL,
+  reject_reason VARCHAR(500),
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  INDEX idx_refunds_user (user_id),
+  INDEX idx_refunds_order (order_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS subscriptions (

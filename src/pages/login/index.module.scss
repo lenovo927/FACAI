@@ -71,6 +71,18 @@
   font-weight: $font-weight-semibold;
 }
 
+.wechatSubmit {
+  @include button-reset;
+  margin-top: $spacing-md;
+  width: 100%;
+  height: $button-height-lg;
+  border-radius: $radius-button;
+  background: #07c160;
+  color: $color-text-white;
+  font-size: $font-size-md;
+  font-weight: $font-weight-semibold;
+}
+
 .tip {
   margin-top: $spacing-md;
   font-size: $font-size-sm;

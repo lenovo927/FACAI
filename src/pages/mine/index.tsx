@@ -71,6 +71,10 @@ export default function MinePage() {
           <Text className={styles.listText}>我的订单</Text>
           <Text className={styles.listArrow}>›</Text>
         </View>
+        <View className={styles.listItem} onClick={() => Taro.navigateTo({ url: '/pages/refund/list/index' })}>
+          <Text className={styles.listText}>我的售后</Text>
+          <Text className={styles.listArrow}>›</Text>
+        </View>
       </View>
 
       {user ? (

@@ -206,6 +206,35 @@ async function run() {
   assert(profileAfter.data.nickname === newNickname, 'profile nickname');
   console.log('18. 用户资料编辑成功');
 
+  // 19. 售后退款流程
+  await req('POST', '/cart', {
+    productId: item.product_id, quantity: 1, selectedSize: 'M', selectedColor: '黑色',
+  }, auth);
+  cartList = await req('GET', '/cart', null, auth);
+  const item6 = cartList.data.items[0];
+  const order6 = await req('POST', '/orders', {
+    cartItemIds: [item6.id],
+    addressId: addr.data.id,
+    paymentMethod: 'wechat',
+  }, auth);
+  const pay6 = await req('POST', '/payments/create', {
+    orderId: order6.id, amount: order6.totalAmount, channel: 'wechat',
+  }, auth);
+  await req('POST', `/payments/${pay6.data.paymentId}/mock-result`, { result: 'success' }, auth);
+  await req('POST', `/orders/${order6.id}/refund`, { type: 'refund', reason: '不想要了' }, auth);
+  let refunds = await req('GET', '/refunds', null, auth);
+  const refund = refunds.data.find((r) => r.order_id === order6.id);
+  assert(refund, 'refund created');
+  await req('POST', `/admin/refunds/${refund.id}/approve`, {}, auth);
+  const order6After = await req('GET', `/orders/${order6.id}`, null, auth);
+  assert(order6After.status === 'refunded', 'order refunded');
+  console.log('19. 售后退款流程成功');
+
+  // 20. 微信登录（无密钥时走 mock）
+  const wxLogin = await req('POST', '/auth/wechat-login', { code: 'mock_wx_code_123' }, auth);
+  assert(wxLogin.data.token, 'wechat login token');
+  console.log('20. 微信登录接口可用');
+
   console.log('\n✅ 支付与订单生命周期测试全部通过');
 }
 

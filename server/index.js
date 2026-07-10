@@ -208,6 +208,7 @@ app.post('/api/products/:id/reviews', async (req, res) => {
     if (!orderId) return res.status(400).json({ code: 400, message: '缺少订单ID', data: null, timestamp: Date.now() });
     if (rating < 1 || rating > 5) return res.status(400).json({ code: 400, message: '评分必须在1-5之间', data: null, timestamp: Date.now() });
 
+    const reviewId = generateId('rev_');
     await withTransaction(async (q) => {
       const orders = await q('SELECT * FROM orders WHERE id = ? AND user_id = ? AND status = \'completed\'', [orderId, userId]);
       if (!orders.length) throw new Error('订单不存在或未完成');
@@ -224,24 +225,110 @@ app.post('/api/products/:id/reviews', async (req, res) => {
       );
       if (existing.length) throw new Error('您已经评价过该商品');
 
-      const reviewId = generateId('rev_');
       await q(
-        'INSERT INTO reviews (id, order_id, product_id, user_id, rating, content, images, status) VALUES (?, ?, ?, ?, ?, ?, ?, \'approved\')',
+        'INSERT INTO reviews (id, order_id, product_id, user_id, rating, content, images, status) VALUES (?, ?, ?, ?, ?, ?, ?, \'pending\')',
         [reviewId, orderId, productId, userId, rating, content, JSON.stringify(images || [])]
-      );
-
-      // 更新商品评分与评价数
-      const stats = await q(
-        'SELECT AVG(rating) as avg_rating, COUNT(*) as cnt FROM reviews WHERE product_id = ? AND status = \'approved\'',
-        [productId]
-      );
-      await q(
-        'UPDATE products SET rating = ?, review_count = ? WHERE id = ?',
-        [Number(stats[0].avg_rating || rating).toFixed(2), Number(stats[0].cnt || 1), productId]
       );
     });
 
-    res.status(201).json({ code: 201, message: '评价成功', data: { success: true }, timestamp: Date.now() });
+    // 异步内容安全审核
+    const checkStatus = await wechatContentCheck(content, images);
+    if (checkStatus === 'approved') {
+      await query('UPDATE reviews SET status = \'approved\' WHERE id = ?', [reviewId]);
+      const stats = await query(
+        'SELECT AVG(rating) as avg_rating, COUNT(*) as cnt FROM reviews WHERE product_id = ? AND status = \'approved\'',
+        [productId]
+      );
+      await query(
+        'UPDATE products SET rating = ?, review_count = ? WHERE id = ?',
+        [Number(stats[0].avg_rating || rating).toFixed(2), Number(stats[0].cnt || 1), productId]
+      );
+    } else {
+      await query('UPDATE reviews SET status = \'rejected\' WHERE id = ?', [reviewId]);
+    }
+
+    res.status(201).json({ code: 201, message: '评价已提交，审核后展示', data: { success: true }, timestamp: Date.now() });
+  } catch (e) { res.status(500).json({ code: 500, message: e.message, data: null, timestamp: Date.now() }); }
+});
+
+// ========== 售后退款 ==========
+app.post('/api/orders/:id/refund', async (req, res) => {
+  try {
+    const userId = getCurrentUserId(req);
+    if (!userId) return res.status(401).json({ code: 401, message: '请先登录', data: null, timestamp: Date.now() });
+    const orderId = req.params.id;
+    const { type = 'refund', reason } = req.body;
+    if (!reason) return res.status(400).json({ code: 400, message: '请填写退款原因', data: null, timestamp: Date.now() });
+
+    await withTransaction(async (q) => {
+      const orders = await q('SELECT * FROM orders WHERE id = ? AND user_id = ? FOR UPDATE', [orderId, userId]);
+      if (!orders.length) throw new Error('订单不存在');
+      const order = orders[0];
+      if (!['paid','shipping','delivered','completed'].includes(order.status)) throw new Error('当前订单状态不允许申请售后');
+      const existing = await q('SELECT id FROM refunds WHERE order_id = ? AND status IN (\'pending\',\'approved\') LIMIT 1', [orderId]);
+      if (existing.length) throw new Error('该订单已有进行中的售后申请');
+
+      const refundId = generateId('refund_');
+      await q(
+        'INSERT INTO refunds (id, order_id, user_id, type, reason, status, amount) VALUES (?, ?, ?, ?, ?, \'pending\', ?)',
+        [refundId, orderId, userId, type, reason, order.total_amount]
+      );
+      await q('UPDATE orders SET status = \'refunding\' WHERE id = ?', [orderId]);
+    });
+
+    res.json({ code: 200, message: '售后申请已提交', data: { success: true }, timestamp: Date.now() });
+  } catch (e) { res.status(500).json({ code: 500, message: e.message, data: null, timestamp: Date.now() }); }
+});
+
+app.get('/api/refunds', async (req, res) => {
+  try {
+    const userId = getCurrentUserId(req);
+    if (!userId) return res.status(401).json({ code: 401, message: '请先登录', data: null, timestamp: Date.now() });
+    const rows = await query('SELECT * FROM refunds WHERE user_id = ? ORDER BY created_at DESC', [userId]);
+    res.json({ code: 200, message: 'success', data: rows, timestamp: Date.now() });
+  } catch (e) { res.status(500).json({ code: 500, message: e.message, data: null, timestamp: Date.now() }); }
+});
+
+app.post('/api/admin/refunds/:id/approve', async (req, res) => {
+  try {
+    const refundId = req.params.id;
+    await withTransaction(async (q) => {
+      const refunds = await q('SELECT * FROM refunds WHERE id = ? FOR UPDATE', [refundId]);
+      if (!refunds.length) throw new Error('售后单不存在');
+      const refund = refunds[0];
+      if (refund.status !== 'pending') throw new Error('售后单已处理');
+
+      const orders = await q('SELECT * FROM orders WHERE id = ? FOR UPDATE', [refund.order_id]);
+      const order = orders[0];
+
+      if (refund.type === 'return') {
+        const items = await q('SELECT * FROM order_items WHERE order_id = ?', [refund.order_id]);
+        for (const item of items) {
+          await q('UPDATE products SET stock = stock + ? WHERE id = ?', [item.quantity, item.product_id]);
+        }
+      }
+
+      await q('UPDATE refunds SET status = \'approved\' WHERE id = ?', [refundId]);
+      await q('UPDATE orders SET status = \'refunded\' WHERE id = ?', [refund.order_id]);
+      await q('UPDATE payments SET status = \'refunded\', updated_at = NOW() WHERE order_id = ? AND status IN (\'paid\',\'completed\')', [refund.order_id]);
+    });
+    res.json({ code: 200, message: '已同意退款', data: { success: true }, timestamp: Date.now() });
+  } catch (e) { res.status(500).json({ code: 500, message: e.message, data: null, timestamp: Date.now() }); }
+});
+
+app.post('/api/admin/refunds/:id/reject', async (req, res) => {
+  try {
+    const refundId = req.params.id;
+    const { rejectReason } = req.body;
+    await withTransaction(async (q) => {
+      const refunds = await q('SELECT * FROM refunds WHERE id = ? FOR UPDATE', [refundId]);
+      if (!refunds.length) throw new Error('售后单不存在');
+      const refund = refunds[0];
+      if (refund.status !== 'pending') throw new Error('售后单已处理');
+      await q('UPDATE refunds SET status = \'rejected\', reject_reason = ? WHERE id = ?', [rejectReason || '', refundId]);
+      await q('UPDATE orders SET status = \'completed\' WHERE id = ? AND status = \'refunding\'', [refund.order_id]);
+    });
+    res.json({ code: 200, message: '已拒绝退款', data: { success: true }, timestamp: Date.now() });
   } catch (e) { res.status(500).json({ code: 500, message: e.message, data: null, timestamp: Date.now() }); }
 });
 
@@ -500,6 +587,119 @@ app.post('/api/auth/code-login', async (req, res) => {
     codeStore.delete(phone);
 
     const token = 'facai_token_' + Date.now() + '_' + userId;
+    const user = {
+      id: u.id,
+      phone: u.phone,
+      nickname: decodeBuffer(u.nickname) || '',
+      avatar: u.avatar || '',
+    };
+    res.json({ code: 200, message: '登录成功', data: { user, token }, timestamp: Date.now() });
+  } catch (e) {
+    res.status(500).json({ code: 500, message: e.message, data: null, timestamp: Date.now() });
+  }
+});
+
+// 微信小程序登录
+const wechatAccessToken = { value: null, expiresAt: 0 };
+
+async function getWechatAccessToken() {
+  const now = Date.now();
+  if (wechatAccessToken.value && wechatAccessToken.expiresAt > now + 60000) return wechatAccessToken.value;
+  const appid = process.env.WECHAT_MINIAPP_APPID;
+  const secret = process.env.WECHAT_MINIAPP_SECRET;
+  if (!appid || !secret) return null;
+  const res = await fetch(`https://api.weixin.qq.com/cgi-bin/token?grant_type=client_credential&appid=${appid}&secret=${secret}`);
+  const data = await res.json();
+  if (!data.access_token) throw new Error('获取微信 access_token 失败: ' + JSON.stringify(data));
+  wechatAccessToken.value = data.access_token;
+  wechatAccessToken.expiresAt = now + (data.expires_in || 7200) * 1000;
+  return data.access_token;
+}
+
+async function getWechatPhone(phoneCode) {
+  const token = await getWechatAccessToken();
+  if (!token) throw new Error('未配置微信小程序密钥，无法获取手机号');
+  const res = await fetch('https://api.weixin.qq.com/wxa/business/getuserphonenumber?access_token=' + token, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ code: phoneCode }),
+  });
+  const data = await res.json();
+  if (data.errcode !== 0 || !data.phone_info?.phoneNumber) throw new Error(data.errmsg || '获取手机号失败');
+  return data.phone_info.phoneNumber;
+}
+
+async function wechatContentCheck(content, images = []) {
+  const token = await getWechatAccessToken();
+  if (!token) return 'approved';
+
+  const textRes = await fetch('https://api.weixin.qq.com/wxa/msg_sec_check?access_token=' + token, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ content: content || '' }),
+  });
+  const textData = await textRes.json();
+  if (textData.errcode !== 0) return 'rejected';
+
+  for (const img of images || []) {
+    if (!img || !img.startsWith('http')) continue;
+    const imgRes = await fetch('https://api.weixin.qq.com/wxa/img_sec_check?access_token=' + token, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ media_url: img, media_type: 2 }),
+    });
+    const imgData = await imgRes.json();
+    if (imgData.errcode !== 0) return 'rejected';
+  }
+  return 'approved';
+}
+
+app.post('/api/auth/wechat-login', async (req, res) => {
+  try {
+    const { code, phoneCode } = req.body;
+    if (!code) return res.status(400).json({ code: 400, message: '缺少微信登录凭证', data: null, timestamp: Date.now() });
+    const appid = process.env.WECHAT_MINIAPP_APPID;
+    const secret = process.env.WECHAT_MINIAPP_SECRET;
+    let openid, unionid;
+    if (appid && secret) {
+      const r = await fetch(`https://api.weixin.qq.com/sns/jscode2session?appid=${appid}&secret=${secret}&js_code=${code}&grant_type=authorization_code`);
+      const d = await r.json();
+      if (d.errcode) throw new Error(d.errmsg);
+      openid = d.openid;
+      unionid = d.unionid;
+    } else {
+      openid = 'mock_openid_' + code.slice(0, 10);
+    }
+
+    let phone = null;
+    if (phoneCode && appid && secret) {
+      phone = await getWechatPhone(phoneCode);
+    }
+
+    let users = await query('SELECT * FROM users WHERE openid = ?', [openid]);
+    if (!users.length && phone) users = await query('SELECT * FROM users WHERE phone = ?', [phone]);
+
+    if (!users.length) {
+      const userId = `user_${Date.now()}`;
+      const placeholderPhone = phone || `wx_${openid.slice(-8)}`;
+      await query('INSERT INTO users (id, phone, openid, unionid, nickname, password) VALUES (?, ?, ?, ?, ?, ?)', [
+        userId,
+        placeholderPhone,
+        openid,
+        unionid || null,
+        '微信用户',
+        crypto.randomBytes(16).toString('hex'),
+      ]);
+      users = await query('SELECT * FROM users WHERE id = ?', [userId]);
+    } else {
+      const u = users[0];
+      if (openid && !u.openid) await query('UPDATE users SET openid = ?, unionid = ? WHERE id = ?', [openid, unionid || u.unionid, u.id]);
+      if (phone && String(u.phone).startsWith('wx_')) await query('UPDATE users SET phone = ? WHERE id = ?', [phone, u.id]);
+      users = await query('SELECT * FROM users WHERE id = ?', [u.id]);
+    }
+
+    const u = users[0];
+    const token = 'facai_token_' + Date.now() + '_' + u.id;
     const user = {
       id: u.id,
       phone: u.phone,
@@ -846,7 +1046,7 @@ app.post('/api/orders', async (req, res) => {
 app.patch('/api/orders/:id/status', async (req, res) => {
   try {
     const { status } = req.body;
-    const validStatuses = ['paid','shipping','delivered','completed','cancelled'];
+    const validStatuses = ['paid','shipping','delivered','completed','cancelled','refunding','refunded'];
     if (!validStatuses.includes(status)) return res.status(400).json({ error: '无效的状态值' });
     const updateFields = { status };
     if (status === 'paid') {

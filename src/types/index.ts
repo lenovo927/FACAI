@@ -62,7 +62,7 @@ export interface OrderItem {
   subtotal: number;
 }
 
-export type OrderStatus = 'pending' | 'paid' | 'shipping' | 'delivered' | 'completed' | 'cancelled';
+export type OrderStatus = 'pending' | 'paid' | 'shipping' | 'delivered' | 'completed' | 'cancelled' | 'refunding' | 'refunded';
 
 export interface Order {
   id: string;

@@ -139,6 +139,8 @@ let payments: Payment[] = [];
 
 let reviews: any[] = [];
 
+let refunds: any[] = [];
+
 let userCoupons: any[] = [
   { id: 'uc_001', user_id: 'user_001', coupon_id: 'coupon_001', status: 'unused' },
   { id: 'uc_002', user_id: 'user_001', coupon_id: 'coupon_003', status: 'unused' },
@@ -193,6 +195,9 @@ export async function mockRequest<T = any>(
     return delay({ success: true }) as T;
   }
   if (cleanUrl === '/auth/code-login' && method === 'POST') {
+    return delay({ user: mockUser, token: MOCK_TOKEN }) as T;
+  }
+  if (cleanUrl === '/auth/wechat-login' && method === 'POST') {
     return delay({ user: mockUser, token: MOCK_TOKEN }) as T;
   }
   if (cleanUrl === '/user/profile' && method === 'GET') {
@@ -295,6 +300,27 @@ export async function mockRequest<T = any>(
         return { ...c, user_coupon_id: x.id, status: x.status, obtained_at: new Date().toISOString() };
       });
     return delay(rows) as T;
+  }
+
+  const refundApplyMatch = matchPath('/orders/:id/refund', cleanUrl);
+  if (refundApplyMatch && method === 'POST') {
+    const order = orders.find((o) => o.id === refundApplyMatch[0]);
+    if (!order) throw new Error('订单不存在');
+    refunds.push({
+      id: `refund_${Date.now()}`,
+      order_id: order.id,
+      user_id: mockUser.id,
+      type: data.type || 'refund',
+      reason: data.reason,
+      status: 'pending',
+      amount: order.total_amount,
+      created_at: new Date().toISOString(),
+    });
+    order.status = 'refunding';
+    return delay({ success: true }) as T;
+  }
+  if (cleanUrl === '/refunds' && method === 'GET') {
+    return delay(refunds.filter((r) => r.user_id === mockUser.id)) as T;
   }
 
   // 购物车

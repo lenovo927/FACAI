@@ -14,6 +14,8 @@ const STATUS_MAP: Record<OrderStatus, string> = {
   delivered: '已送达',
   completed: '已完成',
   cancelled: '已取消',
+  refunding: '售后中',
+  refunded: '已退款',
 };
 
 export default function OrderDetailPage() {
@@ -174,6 +176,11 @@ export default function OrderDetailPage() {
               <Text className={styles.payBtnText}>去评价</Text>
             </View>
           </>
+        )}
+        {(order.status === 'paid' || order.status === 'shipping' || order.status === 'delivered' || order.status === 'completed') && (
+          <View className={styles.secondaryBtn} onClick={() => Taro.navigateTo({ url: `/pages/refund/apply/index?orderId=${order.id}` })}>
+            <Text className={styles.secondaryBtnText}>申请售后</Text>
+          </View>
         )}
         {order.status === 'cancelled' && (
           <View className={styles.secondaryBtn} onClick={() => Taro.switchTab({ url: '/pages/home/index' })}>
