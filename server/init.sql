@@ -100,6 +100,8 @@ CREATE TABLE IF NOT EXISTS orders (
   remark VARCHAR(500) DEFAULT '' COMMENT '订单备注',
   paid_at DATETIME,
   shipped_at DATETIME COMMENT '发货时间',
+  completed_at DATETIME COMMENT '确认收货时间',
+  cancelled_at DATETIME COMMENT '取消时间',
   created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (user_id) REFERENCES users(id),
   FOREIGN KEY (address_id) REFERENCES addresses(id)

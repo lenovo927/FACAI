@@ -107,10 +107,12 @@
   padding-bottom: calc($spacing-md + env(safe-area-inset-bottom));
   background: $color-bg-card;
   box-shadow: 0 -2rpx 12rpx rgba(0, 0, 0, 0.04);
+  display: flex;
+  gap: $spacing-md;
 }
 
 .payBtn {
-  width: 100%;
+  flex: 1;
   height: $button-height-md;
   border-radius: $radius-button;
   background: $color-primary;
@@ -121,6 +123,23 @@
 
 .payBtnText {
   color: $color-text-white;
+  font-size: $font-size-md;
+  font-weight: $font-weight-semibold;
+}
+
+.secondaryBtn {
+  flex: 1;
+  height: $button-height-md;
+  border-radius: $radius-button;
+  background: $color-bg-card;
+  border: 2rpx solid $color-primary;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.secondaryBtnText {
+  color: $color-primary;
   font-size: $font-size-md;
   font-weight: $font-weight-semibold;
 }

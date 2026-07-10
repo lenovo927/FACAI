@@ -670,6 +670,72 @@ app.delete('/api/orders/:id', async (req, res) => {
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
+const AUTO_COMPLETE_DAYS = parseInt(process.env.AUTO_COMPLETE_DAYS || '7', 10);
+
+// 用户取消订单（仅待付款）
+app.post('/api/orders/:id/cancel', async (req, res) => {
+  try {
+    const userId = getCurrentUserId(req);
+    if (!userId) return res.status(401).json({ code: 401, message: '请先登录', data: null, timestamp: Date.now() });
+    const orderId = req.params.id;
+
+    await withTransaction(async (q) => {
+      const rows = await q('SELECT * FROM orders WHERE id = ? AND user_id = ? FOR UPDATE', [orderId, userId]);
+      if (!rows.length) throw new Error('订单不存在');
+      const order = rows[0];
+      if (order.status !== 'pending') throw new Error('当前订单状态不允许取消');
+
+      // 恢复库存
+      const items = await q('SELECT * FROM order_items WHERE order_id = ?', [orderId]);
+      for (const item of items) {
+        await q('UPDATE products SET stock = stock + ? WHERE id = ?', [item.quantity, item.product_id]);
+      }
+
+      // 关闭待支付单
+      await q('UPDATE payments SET status = \'cancelled\', cancelled_at = NOW() WHERE order_id = ? AND status IN (\'pending\',\'processing\')', [orderId]);
+
+      // 标记订单取消
+      await q('UPDATE orders SET status = \'cancelled\', cancelled_at = NOW() WHERE id = ?', [orderId]);
+    });
+
+    res.json({ code: 200, message: '订单已取消', data: { status: 'cancelled' }, timestamp: Date.now() });
+  } catch (e) {
+    res.status(500).json({ code: 500, message: e.message, data: null, timestamp: Date.now() });
+  }
+});
+
+// 用户确认收货
+app.post('/api/orders/:id/confirm-receipt', async (req, res) => {
+  try {
+    const userId = getCurrentUserId(req);
+    if (!userId) return res.status(401).json({ code: 401, message: '请先登录', data: null, timestamp: Date.now() });
+    const orderId = req.params.id;
+
+    const rows = await query('SELECT * FROM orders WHERE id = ? AND user_id = ?', [orderId, userId]);
+    if (!rows.length) return res.status(404).json({ code: 404, message: '订单不存在', data: null, timestamp: Date.now() });
+    if (rows[0].status !== 'shipping') return res.status(400).json({ code: 400, message: '订单未发货，无法确认收货', data: null, timestamp: Date.now() });
+
+    await query('UPDATE orders SET status = \'completed\', completed_at = NOW() WHERE id = ?', [orderId]);
+    res.json({ code: 200, message: '已确认收货', data: { status: 'completed' }, timestamp: Date.now() });
+  } catch (e) {
+    res.status(500).json({ code: 500, message: e.message, data: null, timestamp: Date.now() });
+  }
+});
+
+// 自动确认收货任务（已发货 N 天未确认）
+async function processAutoCompleteOrders() {
+  try {
+    const [result] = await pool.execute(
+      'UPDATE orders SET status = \'completed\', completed_at = NOW() WHERE status = \'shipping\' AND shipped_at < DATE_SUB(NOW(), INTERVAL ? DAY)',
+      [AUTO_COMPLETE_DAYS]
+    );
+    if (result.affectedRows) console.log(`[auto-complete] completed ${result.affectedRows} orders`);
+  } catch (e) {
+    console.error('[auto-complete job]', e.message);
+  }
+}
+setInterval(processAutoCompleteOrders, 3600000); // 每小时检查一次
+
 // ========== 购物车 ==========
 function getCurrentUserId(req) {
   const authHeader = req.headers['authorization'];

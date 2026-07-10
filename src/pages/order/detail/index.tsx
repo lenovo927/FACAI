@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { View, Text, Image, ScrollView } from '@tarojs/components';
-import Taro from '@tarojs/taro';
+import Taro, { useDidShow } from '@tarojs/taro';
 import api from '@/services/api';
 import { Order, OrderStatus } from '@/types';
 import Price from '@/components/Price';
@@ -33,6 +33,36 @@ export default function OrderDetailPage() {
   useEffect(() => {
     fetchOrder();
   }, [fetchOrder]);
+
+  useDidShow(() => {
+    fetchOrder();
+  });
+
+  const handleCancel = async () => {
+    if (!order) return;
+    const { confirm } = await Taro.showModal({ title: '取消订单', content: '确定取消该订单吗？', showCancel: true });
+    if (!confirm) return;
+    try {
+      await api.post(`/orders/${order.id}/cancel`, {});
+      Taro.showToast({ title: '已取消', icon: 'success' });
+      fetchOrder();
+    } catch (e: any) {
+      Taro.showToast({ title: e?.message || '取消失败', icon: 'none' });
+    }
+  };
+
+  const handleConfirmReceipt = async () => {
+    if (!order) return;
+    const { confirm } = await Taro.showModal({ title: '确认收货', content: '确认已收到商品？', showCancel: true });
+    if (!confirm) return;
+    try {
+      await api.post(`/orders/${order.id}/confirm-receipt`, {});
+      Taro.showToast({ title: '已确认收货', icon: 'success' });
+      fetchOrder();
+    } catch (e: any) {
+      Taro.showToast({ title: e?.message || '确认失败', icon: 'none' });
+    }
+  };
 
   if (!order) return <Loading />;
 
@@ -114,13 +144,38 @@ export default function OrderDetailPage() {
       )}
       </ScrollView>
 
-      {order.status === 'pending' && (
-        <View className={styles.footer}>
-          <View className={styles.payBtn} onClick={() => Taro.navigateTo({ url: `/pages/payment/index?orderId=${order.id}` })}>
-            <Text className={styles.payBtnText}>去支付</Text>
+      <View className={styles.footer}>
+        {order.status === 'pending' && (
+          <>
+            <View className={styles.secondaryBtn} onClick={handleCancel}>
+              <Text className={styles.secondaryBtnText}>取消订单</Text>
+            </View>
+            <View className={styles.payBtn} onClick={() => Taro.navigateTo({ url: `/pages/payment/index?orderId=${order.id}` })}>
+              <Text className={styles.payBtnText}>去支付</Text>
+            </View>
+          </>
+        )}
+        {order.status === 'shipping' && (
+          <>
+            <View className={styles.secondaryBtn} onClick={() => Taro.navigateTo({ url: `/pages/express/track/index?id=${order.id}` })}>
+              <Text className={styles.secondaryBtnText}>查看物流</Text>
+            </View>
+            <View className={styles.payBtn} onClick={handleConfirmReceipt}>
+              <Text className={styles.payBtnText}>确认收货</Text>
+            </View>
+          </>
+        )}
+        {(order.status === 'delivered' || order.status === 'completed') && (
+          <View className={styles.payBtn} onClick={() => Taro.navigateTo({ url: `/pages/express/track/index?id=${order.id}` })}>
+            <Text className={styles.payBtnText}>查看物流</Text>
           </View>
-        </View>
-      )}
+        )}
+        {order.status === 'cancelled' && (
+          <View className={styles.secondaryBtn} onClick={() => Taro.switchTab({ url: '/pages/home/index' })}>
+            <Text className={styles.secondaryBtnText}>返回首页</Text>
+          </View>
+        )}
+      </View>
     </View>
   );
 }

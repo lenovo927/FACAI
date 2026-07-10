@@ -332,6 +332,21 @@ export async function mockRequest<T = any>(
     if (!o) throw new Error('订单不存在');
     return delay(o) as T;
   }
+  if (orderMatch && method === 'POST') {
+    const o = orders.find((x) => x.id === orderMatch[0]);
+    if (!o) throw new Error('订单不存在');
+    const action = cleanUrl.split('/').pop();
+    if (action === 'cancel') {
+      if (o.status !== 'pending') throw new Error('当前订单状态不允许取消');
+      o.status = 'cancelled';
+      return delay({ status: 'cancelled' }) as T;
+    }
+    if (action === 'confirm-receipt') {
+      if (o.status !== 'shipping') throw new Error('订单未发货');
+      o.status = 'completed';
+      return delay({ status: 'completed' }) as T;
+    }
+  }
 
   // 物流
   const expressMatch = matchPath('/express/:id/track', cleanUrl);

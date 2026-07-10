@@ -124,7 +124,47 @@ async function run() {
   assert(cancel.code === 200 && cancel.data.status === 'cancelled', 'cancel');
   console.log('12. 支付宝支付单取消成功');
 
-  console.log('\n✅ 支付模块测试全部通过');
+  // 13. 用户取消待付款订单并恢复库存
+  await req('POST', '/cart', {
+    productId: item.product_id, quantity: 1, selectedSize: 'M', selectedColor: '黑色',
+  }, auth);
+  cartList = await req('GET', '/cart', null, auth);
+  const item3 = cartList.data.items[0];
+  const order3 = await req('POST', '/orders', {
+    cartItemIds: [item3.id],
+    addressId: addr.data.id,
+    paymentMethod: 'wechat',
+  }, auth);
+  const beforeCancelStock = (await req('GET', `/products/${item.product_id}`, null)).data.stock;
+  const orderCancel = await req('POST', `/orders/${order3.id}/cancel`, {}, auth);
+  assert(orderCancel.code === 200 && orderCancel.data.status === 'cancelled', 'order cancel');
+  const afterCancelStock = (await req('GET', `/products/${item.product_id}`, null)).data.stock;
+  assert(afterCancelStock === beforeCancelStock + 1, '取消订单未恢复库存');
+  console.log('13. 订单取消成功并恢复库存');
+
+  // 14. 确认收货流程
+  await req('POST', '/cart', {
+    productId: item.product_id, quantity: 1, selectedSize: 'M', selectedColor: '黑色',
+  }, auth);
+  cartList = await req('GET', '/cart', null, auth);
+  const item4 = cartList.data.items[0];
+  const order4 = await req('POST', '/orders', {
+    cartItemIds: [item4.id],
+    addressId: addr.data.id,
+    paymentMethod: 'wechat',
+  }, auth);
+  const pay4 = await req('POST', '/payments/create', {
+    orderId: order4.id, amount: order4.totalAmount, channel: 'wechat',
+  }, auth);
+  await req('POST', `/payments/${pay4.data.paymentId}/mock-result`, { result: 'success' }, auth);
+  // 后台发货
+  const ship = await req('PATCH', `/orders/${order4.id}/status`, { status: 'shipping' }, auth);
+  assert(ship.success || ship.code === 200, 'ship');
+  const confirm = await req('POST', `/orders/${order4.id}/confirm-receipt`, {}, auth);
+  assert(confirm.code === 200 && confirm.data.status === 'completed', 'confirm receipt');
+  console.log('14. 确认收货成功');
+
+  console.log('\n✅ 支付与订单生命周期测试全部通过');
 }
 
 run().catch(e => {
