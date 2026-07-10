@@ -157,6 +157,94 @@ app.get('/api/products/:id', async (req, res) => {
   } catch (e) { res.status(500).json({ code: 500, message: e.message, data: null, timestamp: Date.now() }); }
 });
 
+// ========== 评价 ==========
+app.get('/api/products/:id/reviews', async (req, res) => {
+  try {
+    const productId = req.params.id;
+    const page = parseInt(req.query.page || '1');
+    const pageSize = parseInt(req.query.pageSize || '10');
+    const offset = (page - 1) * pageSize;
+
+    const summary = await query(
+      'SELECT COUNT(*) as total, AVG(rating) as average FROM reviews WHERE product_id = ? AND status = \'approved\'',
+      [productId]
+    );
+    const rows = await query(
+      `SELECT r.*, u.phone as user_phone FROM reviews r
+       LEFT JOIN users u ON r.user_id = u.id
+       WHERE r.product_id = ? AND r.status = \'approved\'
+       ORDER BY r.created_at DESC LIMIT ${pageSize} OFFSET ${offset}`,
+      [productId]
+    );
+
+    rows.forEach(r => {
+      r.content = fixDoubleEncoded(r.content);
+      r.images = parseJSON(r.images);
+    });
+
+    res.json({
+      code: 200,
+      message: 'success',
+      data: {
+        list: rows,
+        summary: {
+          total: Number(summary[0].total) || 0,
+          average: Number(summary[0].average || 0).toFixed(1),
+        },
+        page,
+        pageSize,
+      },
+      timestamp: Date.now(),
+    });
+  } catch (e) { res.status(500).json({ code: 500, message: e.message, data: null, timestamp: Date.now() }); }
+});
+
+app.post('/api/products/:id/reviews', async (req, res) => {
+  try {
+    const userId = getCurrentUserId(req);
+    if (!userId) return res.status(401).json({ code: 401, message: '请先登录', data: null, timestamp: Date.now() });
+    const productId = req.params.id;
+    const { orderId, rating = 5, content = '', images = [] } = req.body;
+    if (!orderId) return res.status(400).json({ code: 400, message: '缺少订单ID', data: null, timestamp: Date.now() });
+    if (rating < 1 || rating > 5) return res.status(400).json({ code: 400, message: '评分必须在1-5之间', data: null, timestamp: Date.now() });
+
+    await withTransaction(async (q) => {
+      const orders = await q('SELECT * FROM orders WHERE id = ? AND user_id = ? AND status = \'completed\'', [orderId, userId]);
+      if (!orders.length) throw new Error('订单不存在或未完成');
+
+      const items = await q(
+        'SELECT * FROM order_items WHERE order_id = ? AND product_id = ? LIMIT 1',
+        [orderId, productId]
+      );
+      if (!items.length) throw new Error('该订单未购买此商品');
+
+      const existing = await q(
+        'SELECT id FROM reviews WHERE order_id = ? AND product_id = ? AND user_id = ? LIMIT 1',
+        [orderId, productId, userId]
+      );
+      if (existing.length) throw new Error('您已经评价过该商品');
+
+      const reviewId = generateId('rev_');
+      await q(
+        'INSERT INTO reviews (id, order_id, product_id, user_id, rating, content, images, status) VALUES (?, ?, ?, ?, ?, ?, ?, \'approved\')',
+        [reviewId, orderId, productId, userId, rating, content, JSON.stringify(images || [])]
+      );
+
+      // 更新商品评分与评价数
+      const stats = await q(
+        'SELECT AVG(rating) as avg_rating, COUNT(*) as cnt FROM reviews WHERE product_id = ? AND status = \'approved\'',
+        [productId]
+      );
+      await q(
+        'UPDATE products SET rating = ?, review_count = ? WHERE id = ?',
+        [Number(stats[0].avg_rating || rating).toFixed(2), Number(stats[0].cnt || 1), productId]
+      );
+    });
+
+    res.status(201).json({ code: 201, message: '评价成功', data: { success: true }, timestamp: Date.now() });
+  } catch (e) { res.status(500).json({ code: 500, message: e.message, data: null, timestamp: Date.now() }); }
+});
+
 // ========== 用户 ==========
 app.post('/api/auth/login', async (req, res) => {
   try {

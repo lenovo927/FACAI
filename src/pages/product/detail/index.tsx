@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { View, Text, Image, Swiper, SwiperItem } from '@tarojs/components';
 import Taro from '@tarojs/taro';
 import api from '@/services/api';
-import { Product, CartItem } from '@/types';
+import { Product, Review } from '@/types';
 import Price from '@/components/Price';
 import Loading from '@/components/Loading';
 import styles from './index.module.scss';
@@ -13,6 +13,8 @@ export default function ProductDetailPage() {
   const [size, setSize] = useState('');
   const [color, setColor] = useState('');
   const [quantity, setQuantity] = useState(1);
+  const [reviews, setReviews] = useState<Review[]>([]);
+  const [reviewSummary, setReviewSummary] = useState({ total: 0, average: '0.0' });
 
   const fetchProduct = useCallback(async () => {
     if (!id) return;
@@ -26,9 +28,21 @@ export default function ProductDetailPage() {
     }
   }, [id]);
 
+  const fetchReviews = useCallback(async () => {
+    if (!id) return;
+    try {
+      const res = await api.get<{ list: Review[]; summary: { total: number; average: string } }>(`/products/${id}/reviews`);
+      setReviews(res.list || []);
+      setReviewSummary(res.summary || { total: 0, average: '0.0' });
+    } catch (e) {
+      console.error(e);
+    }
+  }, [id]);
+
   useEffect(() => {
     fetchProduct();
-  }, [fetchProduct]);
+    fetchReviews();
+  }, [fetchProduct, fetchReviews]);
 
   const addToCart = async () => {
     if (!product) return;
@@ -115,6 +129,28 @@ export default function ProductDetailPage() {
             <Text>+</Text>
           </View>
         </View>
+      </View>
+
+      <View className={styles.panel}>
+        <Text className={styles.panelTitle}>商品评价</Text>
+        <View className={styles.reviewSummary}>
+          <Text className={styles.reviewScore}>{reviewSummary.average}</Text>
+          <Text className={styles.reviewCount}>{reviewSummary.total} 条评价</Text>
+        </View>
+        {reviews.length === 0 ? (
+          <Text className={styles.desc}>暂无评价</Text>
+        ) : (
+          reviews.slice(0, 3).map((r) => (
+            <View key={r.id} className={styles.reviewItem}>
+              <View className={styles.reviewHeader}>
+                <Text className={styles.reviewUser}>{r.user_phone?.replace(/(\d{3})\d{4}(\d{4})/, '$1****$2') || '匿名用户'}</Text>
+                <Text className={styles.reviewRating}>{'★'.repeat(r.rating)}{'☆'.repeat(5 - r.rating)}</Text>
+              </View>
+              <Text className={styles.reviewContent}>{r.content || '用户未填写评价内容'}</Text>
+              <Text className={styles.reviewDate}>{new Date(r.created_at).toLocaleDateString()}</Text>
+            </View>
+          ))
+        )}
       </View>
 
       <View className={styles.panel}>

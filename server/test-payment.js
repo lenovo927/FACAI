@@ -164,6 +164,15 @@ async function run() {
   assert(confirm.code === 200 && confirm.data.status === 'completed', 'confirm receipt');
   console.log('14. 确认收货成功');
 
+  // 15. 商品评价
+  const review = await req('POST', `/products/${item.product_id}/reviews`, {
+    orderId: order4.id, rating: 5, content: '质量很好，物流很快', images: [],
+  }, auth);
+  assert(review.code === 201, 'review');
+  const reviews = await req('GET', `/products/${item.product_id}/reviews`, null);
+  assert(reviews.data.list.length >= 1, 'review list');
+  console.log('15. 商品评价成功');
+
   console.log('\n✅ 支付与订单生命周期测试全部通过');
 }
 

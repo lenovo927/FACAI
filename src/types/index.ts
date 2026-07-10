@@ -129,4 +129,16 @@ export interface Payment {
   mock?: boolean;
 }
 
+export interface Review {
+  id: string;
+  order_id: string;
+  product_id: string;
+  user_id: string;
+  rating: number;
+  content: string;
+  images?: string[];
+  user_phone?: string;
+  created_at: string;
+}
+
 

@@ -166,9 +166,14 @@ export default function OrderDetailPage() {
           </>
         )}
         {(order.status === 'delivered' || order.status === 'completed') && (
-          <View className={styles.payBtn} onClick={() => Taro.navigateTo({ url: `/pages/express/track/index?id=${order.id}` })}>
-            <Text className={styles.payBtnText}>查看物流</Text>
-          </View>
+          <>
+            <View className={styles.secondaryBtn} onClick={() => Taro.navigateTo({ url: `/pages/express/track/index?id=${order.id}` })}>
+              <Text className={styles.secondaryBtnText}>查看物流</Text>
+            </View>
+            <View className={styles.payBtn} onClick={() => Taro.navigateTo({ url: `/pages/review/index?orderId=${order.id}` })}>
+              <Text className={styles.payBtnText}>去评价</Text>
+            </View>
+          </>
         )}
         {order.status === 'cancelled' && (
           <View className={styles.secondaryBtn} onClick={() => Taro.switchTab({ url: '/pages/home/index' })}>

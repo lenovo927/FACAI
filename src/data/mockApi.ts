@@ -137,6 +137,8 @@ const bankCards: BankCard[] = [
 
 let payments: Payment[] = [];
 
+let reviews: any[] = [];
+
 function parseQuery(url: string): Record<string, string> {
   const qs = url.split('?')[1] || '';
   return Object.fromEntries(new URLSearchParams(qs).entries());
@@ -217,6 +219,38 @@ export async function mockRequest<T = any>(
     const p = products.find((x) => x.id === productMatch[0]);
     if (!p) throw new Error('商品不存在');
     return delay(p) as T;
+  }
+  const reviewsMatch = matchPath('/products/:id/reviews', cleanUrl);
+  if (reviewsMatch && method === 'GET') {
+    const list = reviews.filter((r) => r.product_id === reviewsMatch[0]);
+    const average = list.length ? (list.reduce((s, r) => s + r.rating, 0) / list.length).toFixed(1) : '0.0';
+    return delay({ list, summary: { total: list.length, average } }) as T;
+  }
+  if (reviewsMatch && method === 'POST') {
+    const { orderId, rating, content } = data;
+    const order = orders.find((o) => o.id === orderId);
+    if (!order || order.status !== 'completed') throw new Error('订单未完成');
+    const item = order.items.find((i) => i.product_id === reviewsMatch[0]);
+    if (!item) throw new Error('订单未购买此商品');
+    const review = {
+      id: `rev_${Date.now()}`,
+      order_id: orderId,
+      product_id: reviewsMatch[0],
+      user_id: mockUser.id,
+      rating,
+      content,
+      images: [],
+      user_phone: mockUser.phone,
+      created_at: new Date().toISOString(),
+    };
+    reviews.push(review);
+    const p = products.find((x) => x.id === reviewsMatch[0]);
+    if (p) {
+      p.review_count = reviews.filter((r) => r.product_id === p.id).length;
+      const list = reviews.filter((r) => r.product_id === p.id);
+      p.rating = list.length ? list.reduce((s, r) => s + r.rating, 0) / list.length : 5;
+    }
+    return delay({ success: true }) as T;
   }
 
   // 购物车
