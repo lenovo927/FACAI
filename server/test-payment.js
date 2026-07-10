@@ -46,20 +46,25 @@ async function run() {
   assert(cart.code === 200, 'add cart');
   console.log('3. 购物车添加成功', cart.data.id);
 
-  const cartList = await req('GET', '/cart', null, auth);
+  // 创建订单
+  let cartList = await req('GET', '/cart', null, auth);
   const item = cartList.data.items[0];
+  const prodBefore = await req('GET', `/products/${item.product_id}`, null);
+  const stockBefore = prodBefore.data.stock;
   const order = await req('POST', '/orders', {
-    addressId: addr.data.id, paymentMethod: 'wechat',
-    subtotal: Number(item.price), shippingFee: 0, discount: 0, totalAmount: Number(item.price),
-    items: [{
-      productId: item.product_id, productName: item.name, productImage: item.image,
-      selectedSize: item.selected_size, selectedColor: item.selected_color,
-      quantity: item.quantity, price: Number(item.price), subtotal: Number(item.price),
-    }],
+    cartItemIds: [item.id],
+    addressId: addr.data.id,
+    paymentMethod: 'wechat',
     remark: '测试支付',
   }, auth);
   assert(order.id, 'create order');
+  assert(order.totalAmount === 1299 || order.totalAmount === 1287, '运费计算异常');
   console.log('4. 订单创建成功', order.id, '金额', order.totalAmount);
+
+  // 库存已扣减
+  const prodAfter = await req('GET', `/products/${item.product_id}`, null);
+  assert(prodAfter.data.stock === stockBefore - 1, '库存未扣减');
+  console.log('4a. 库存已扣减至', prodAfter.data.stock);
 
   const cards = await req('GET', '/payments/bank-cards', null, auth);
   assert(cards.code === 200 && cards.data.length > 0, 'bank cards');
@@ -101,17 +106,19 @@ async function run() {
   assert(dupRes.code !== 200, '应拦截重复支付');
   console.log('11. 重复支付被拦截');
 
+  // 测试取消流程：重新加购
+  await req('POST', '/cart', {
+    productId: item.product_id, quantity: 1, selectedSize: 'M', selectedColor: '黑色',
+  }, auth);
+  cartList = await req('GET', '/cart', null, auth);
+  const item2 = cartList.data.items[0];
   const order2 = await req('POST', '/orders', {
-    addressId: addr.data.id, paymentMethod: 'alipay',
-    subtotal: 10, shippingFee: 0, discount: 0, totalAmount: 10,
-    items: [{
-      productId: item.product_id, productName: item.name, productImage: item.image,
-      selectedSize: item.selected_size, selectedColor: item.selected_color,
-      quantity: 1, price: 10, subtotal: 10,
-    }],
+    cartItemIds: [item2.id],
+    addressId: addr.data.id,
+    paymentMethod: 'alipay',
   }, auth);
   const pay3 = await req('POST', '/payments/create', {
-    orderId: order2.id, amount: 10, channel: 'alipay',
+    orderId: order2.id, amount: order2.totalAmount, channel: 'alipay',
   }, auth);
   const cancel = await req('POST', `/payments/${pay3.data.paymentId}/cancel`, {}, auth);
   assert(cancel.code === 200 && cancel.data.status === 'cancelled', 'cancel');

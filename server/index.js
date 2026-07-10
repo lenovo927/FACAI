@@ -515,40 +515,123 @@ app.get('/api/orders/user/:userId', async (req, res) => {
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
+const FREE_SHIPPING_THRESHOLD = parseFloat(process.env.FREE_SHIPPING_THRESHOLD || '199');
+const SHIPPING_FEE = parseFloat(process.env.SHIPPING_FEE || '12');
+
+async function withTransaction(fn) {
+  const conn = await pool.getConnection();
+  await conn.beginTransaction();
+  const txQuery = (sql, params = []) => conn.execute(sql, params).then(([rows]) => rows);
+  try {
+    const result = await fn(txQuery);
+    await conn.commit();
+    return result;
+  } catch (e) {
+    await conn.rollback();
+    throw e;
+  } finally {
+    conn.release();
+  }
+}
+
 app.post('/api/orders', async (req, res) => {
   try {
     const userId = getCurrentUserId(req);
     if (!userId) return res.status(401).json({ code: 401, message: '请先登录', data: null, timestamp: Date.now() });
-    const data = req.body;
-    const orderId = `order_${Date.now()}`;
-    const orderNo = `FC${Date.now()}`;
-    let addrId = data.addressId || null;
-    await query(
-      'INSERT INTO orders (id, order_no, user_id, payment_method, subtotal, shipping_fee, discount, total_amount, status, address_id, remark) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      [orderId, orderNo, userId, data.paymentMethod || 'wechat', data.subtotal, data.shippingFee || 0, data.discount || 0, data.totalAmount, 'pending', addrId, data.remark || '']
-    );
-    for (const item of data.items) {
-      await query(
-        'INSERT INTO order_items (order_id, product_id, product_name, product_image, selected_size, selected_color, quantity, price, subtotal) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-        [orderId, item.productId, item.productName, item.productImage, item.selectedSize, item.selectedColor, item.quantity, item.price, item.subtotal]
-      );
+    const { cartItemIds, addressId, paymentMethod = 'wechat', remark = '', couponCode } = req.body;
+    if (!Array.isArray(cartItemIds) || cartItemIds.length === 0) {
+      return res.status(400).json({ code: 400, message: '请选择结算商品', data: null, timestamp: Date.now() });
     }
-    const rows = await query('SELECT * FROM orders WHERE id = ?', [orderId]);
-    const createdOrder = rows[0];
-    // 返回驼峰格式的数据
-    res.status(201).json({
-      id: createdOrder.id,
-      orderNo: createdOrder.order_no,
-      userId: createdOrder.user_id,
-      paymentMethod: createdOrder.payment_method,
-      subtotal: Number(createdOrder.subtotal) || 0,
-      shippingFee: Number(createdOrder.shipping_fee) || 0,
-      discount: Number(createdOrder.discount) || 0,
-      totalAmount: Number(createdOrder.total_amount) || 0,
-      status: createdOrder.status,
-      createdAt: createdOrder.created_at
+
+    const order = await withTransaction(async (q) => {
+      // 1. 读取购物车条目并关联商品实时信息
+      const placeholders = cartItemIds.map(() => '?').join(',');
+      const cartItems = await q(
+        `SELECT c.*, p.name as product_name, p.price as product_price, p.stock as product_stock,
+                p.status as product_status, p.images as product_images
+         FROM cart c LEFT JOIN products p ON c.product_id = p.id
+         WHERE c.id IN (${placeholders}) AND c.user_id = ?`,
+        [...cartItemIds, userId]
+      );
+
+      if (!cartItems.length) throw new Error('结算商品不存在或已失效');
+      if (cartItems.length !== cartItemIds.length) throw new Error('部分结算商品已失效');
+
+      // 2. 校验商品状态、库存并计算金额
+      let subtotal = 0;
+      const orderItems = [];
+      for (const item of cartItems) {
+        if (item.product_status !== 1) throw new Error(`商品「${item.name || item.product_name}」已下架`);
+        if (item.quantity <= 0) throw new Error(`商品数量无效`);
+        if (item.product_stock < item.quantity) {
+          throw new Error(`「${item.name || item.product_name}」库存不足，当前库存 ${item.product_stock}`);
+        }
+        const price = Number(item.product_price);
+        const itemSubtotal = Number((price * item.quantity).toFixed(2));
+        subtotal = Number((subtotal + itemSubtotal).toFixed(2));
+        orderItems.push({
+          productId: item.product_id,
+          productName: item.name || item.product_name,
+          productImage: item.image || parseJSON(item.product_images)[0] || '',
+          selectedSize: item.selected_size || '',
+          selectedColor: item.selected_color || '',
+          quantity: item.quantity,
+          price,
+          subtotal: itemSubtotal,
+        });
+      }
+
+      // 3. 运费与优惠
+      const shippingFee = subtotal >= FREE_SHIPPING_THRESHOLD ? 0 : SHIPPING_FEE;
+      let discount = 0;
+      // TODO: couponCode 校验与抵扣
+      const totalAmount = Number((subtotal + shippingFee - discount).toFixed(2));
+
+      // 4. 写入订单
+      const orderId = `order_${Date.now()}`;
+      const orderNo = `FC${Date.now()}`;
+      await q(
+        'INSERT INTO orders (id, order_no, user_id, payment_method, subtotal, shipping_fee, discount, total_amount, status, address_id, remark) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        [orderId, orderNo, userId, paymentMethod, subtotal, shippingFee, discount, totalAmount, 'pending', addressId || null, remark]
+      );
+
+      // 5. 写入订单明细并扣减库存（原子性）
+      for (const item of orderItems) {
+        await q(
+          'INSERT INTO order_items (order_id, product_id, product_name, product_image, selected_size, selected_color, quantity, price, subtotal) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          [orderId, item.productId, item.productName, item.productImage, item.selectedSize, item.selectedColor, item.quantity, item.price, item.subtotal]
+        );
+        const stockRes = await q(
+          'UPDATE products SET stock = stock - ?, sales = sales + ? WHERE id = ? AND stock >= ?',
+          [item.quantity, item.quantity, item.productId, item.quantity]
+        );
+        if (stockRes.affectedRows === 0) throw new Error(`「${item.productName}」扣减库存失败，可能库存不足`);
+      }
+
+      // 6. 清空已结算购物车
+      await q(`DELETE FROM cart WHERE id IN (${placeholders}) AND user_id = ?`, [...cartItemIds, userId]);
+
+      const rows = await q('SELECT * FROM orders WHERE id = ?', [orderId]);
+      return { ...rows[0], items: orderItems };
     });
-  } catch (e) { res.status(500).json({ error: e.message }); }
+
+    res.status(201).json({
+      id: order.id,
+      orderNo: order.order_no,
+      userId: order.user_id,
+      paymentMethod: order.payment_method,
+      subtotal: Number(order.subtotal) || 0,
+      shippingFee: Number(order.shipping_fee) || 0,
+      discount: Number(order.discount) || 0,
+      totalAmount: Number(order.total_amount) || 0,
+      status: order.status,
+      remark: order.remark,
+      createdAt: order.created_at,
+      items: order.items,
+    });
+  } catch (e) {
+    res.status(500).json({ code: 500, message: e.message, data: null, timestamp: Date.now() });
+  }
 });
 
 app.patch('/api/orders/:id/status', async (req, res) => {

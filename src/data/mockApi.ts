@@ -280,22 +280,42 @@ export async function mockRequest<T = any>(
 
   // 订单
   if (cleanUrl === '/orders' && method === 'POST') {
+    const selectedCart = cartItems.filter((c) => data.cartItemIds?.includes(c.id));
+    let subtotal = 0;
+    const orderItems = selectedCart.map((c) => {
+      const itemSubtotal = Number(c.price) * c.quantity;
+      subtotal += itemSubtotal;
+      return {
+        id: `item_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`,
+        product_id: c.product_id,
+        product_name: c.name,
+        product_image: c.image,
+        selected_size: c.selected_size,
+        selected_color: c.selected_color,
+        quantity: c.quantity,
+        price: Number(c.price),
+        subtotal: itemSubtotal,
+      };
+    });
+    const shippingFee = subtotal >= 199 ? 0 : 12;
+    const total = subtotal + shippingFee;
     const order: Order = {
       id: `order_${Date.now()}`,
       order_no: `FC${Date.now()}`,
       user_id: mockUser.id,
-      items: data.items,
+      items: orderItems,
       shippingAddress: addresses.find((a) => a.id === data.addressId) || null,
       payment_method: data.paymentMethod,
-      subtotal: data.subtotal,
-      shipping_fee: data.shippingFee,
-      discount: data.discount,
-      total_amount: data.totalAmount,
+      subtotal,
+      shipping_fee: shippingFee,
+      discount: 0,
+      total_amount: total,
       status: 'pending',
       remark: data.remark,
       created_at: new Date().toISOString(),
     };
     orders.unshift(order);
+    cartItems = cartItems.filter((c) => !data.cartItemIds?.includes(c.id));
     return delay(order) as T;
   }
   if (cleanUrl === '/orders/my' && method === 'GET') {

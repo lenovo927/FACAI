@@ -75,26 +75,11 @@ export default function CheckoutPage() {
     }
     try {
       const order = await api.post<Order>('/orders', {
+        cartItemIds: items.map((i) => i.id),
         addressId: selectedAddrId,
         paymentMethod: 'wechat',
-        subtotal,
-        shippingFee,
-        discount: 0,
-        totalAmount: total,
-        items: items.map((i) => ({
-          productId: i.product_id,
-          productName: i.name,
-          productImage: i.image,
-          selectedSize: i.selected_size,
-          selectedColor: i.selected_color,
-          quantity: i.quantity,
-          price: i.price,
-          subtotal: i.price * i.quantity,
-        })),
         remark,
       });
-      // 移除已结算购物车商品
-      await Promise.all(items.map((i) => api.delete(`/cart/${i.id}`)));
       Taro.redirectTo({ url: `/pages/payment/index?orderId=${order.id}` });
     } catch (e) {
       Taro.showToast({ title: e instanceof Error ? e.message : '下单失败', icon: 'none' });
