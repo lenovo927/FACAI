@@ -288,4 +288,9 @@ INSERT INTO product_colors (product_id, color_name, color_hex) VALUES
 ('prod_011', '军绿色', '#556B2F'), ('prod_011', '卡其色', '#D2B48C'), ('prod_011', '黑色', '#1A1A1A'),
 ('prod_012', '印花', '#FF69B4'), ('prod_012', '纯色', '#DC143C'), ('prod_012', '渐变', '#9370DB');
 
--- 测试数据已清理，用户、地址、订单数据由业务接口产生
+INSERT INTO coupons (id, code, name, type, value, min_order_amount, max_discount, start_time, end_time, total_count, status, created_at) VALUES
+('coupon_001', 'NEW100', '新用户立减100元', 'fixed', 100.00, 500.00, 100.00, '2025-01-01 00:00:00', '2030-12-31 23:59:59', 1000, 'active', '2025-01-01 00:00:00'),
+('coupon_002', 'VIP85', '会员85折', 'percent', 15.00, 0, 300.00, '2025-01-01 00:00:00', '2030-12-31 23:59:59', 500, 'active', '2025-01-01 00:00:00'),
+('coupon_003', 'SHIP0', '免运费券', 'fixed', 12.00, 199.00, 12.00, '2025-01-01 00:00:00', '2030-12-31 23:59:59', 2000, 'active', '2025-01-01 00:00:00');
+
+--- 测试数据已清理，用户、地址、订单数据由业务接口产生

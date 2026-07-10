@@ -1,0 +1,76 @@
+@import '@/styles/variables.scss';
+
+.page {
+  min-height: 100vh;
+  background: #f5f5f5;
+}
+
+.list {
+  padding: 24rpx;
+}
+
+.card {
+  background: #fff;
+  border-radius: 16rpx;
+  padding: 24rpx;
+  margin-bottom: 20rpx;
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
+}
+
+.left {
+  min-width: 140rpx;
+  text-align: center;
+}
+
+.value {
+  display: block;
+  font-size: 40rpx;
+  font-weight: 700;
+  color: $primary-color;
+}
+
+.min {
+  display: block;
+  font-size: 22rpx;
+  color: #999;
+  margin-top: 4rpx;
+}
+
+.right {
+  flex: 1;
+}
+
+.name {
+  display: block;
+  font-size: 30rpx;
+  color: #333;
+  font-weight: 500;
+}
+
+.time {
+  display: block;
+  font-size: 24rpx;
+  color: #999;
+  margin-top: 8rpx;
+}
+
+.btn {
+  width: 120rpx;
+  height: 56rpx;
+  border-radius: 28rpx;
+  background: $primary-color;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.disabled {
+  background: #e8e8e8;
+}
+
+.btnText {
+  font-size: 24rpx;
+  color: #fff;
+}

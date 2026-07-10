@@ -59,6 +59,10 @@ export default function MinePage() {
       </View>
 
       <View className={styles.list}>
+        <View className={styles.listItem} onClick={() => Taro.navigateTo({ url: '/pages/coupon/index' })}>
+          <Text className={styles.listText}>领券中心</Text>
+          <Text className={styles.listArrow}>›</Text>
+        </View>
         <View className={styles.listItem} onClick={() => Taro.navigateTo({ url: '/pages/address/list/index' })}>
           <Text className={styles.listText}>收货地址</Text>
           <Text className={styles.listArrow}>›</Text>

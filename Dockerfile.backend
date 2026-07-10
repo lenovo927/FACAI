@@ -12,7 +12,7 @@ WORKDIR /app
 COPY server/package*.json ./
 
 # 安装生产依赖
-RUN npm ci --registry=https://registry.npmmirror.com --only=production
+RUN npm install --registry=https://registry.npmmirror.com --omit=dev
 
 # 复制后端代码
 COPY server/ ./server/

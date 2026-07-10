@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { View, Text, Image, ScrollView, Input } from '@tarojs/components';
 import Taro, { useDidShow } from '@tarojs/taro';
 import api from '@/services/api';
-import { CartItem, ShippingAddress, Order } from '@/types';
+import { CartItem, ShippingAddress, Order, UserCoupon } from '@/types';
 import Price from '@/components/Price';
 import Loading from '@/components/Loading';
 import Empty from '@/components/Empty';
@@ -15,6 +15,9 @@ export default function CheckoutPage() {
   const [selectedAddrId, setSelectedAddrId] = useState('');
   const [remark, setRemark] = useState('');
   const [loading, setLoading] = useState(true);
+  const [coupons, setCoupons] = useState<UserCoupon[]>([]);
+  const [selectedCouponCode, setSelectedCouponCode] = useState('');
+  const [discount, setDiscount] = useState(0);
 
   const init = useCallback(async () => {
     try {
@@ -24,8 +27,12 @@ export default function CheckoutPage() {
       const selectedItems = cartItems.filter((i) => idList.includes(i.id));
       setItems(selectedItems);
 
-      const addrRes = await api.get<ShippingAddress[]>('/addresses');
+      const [addrRes, couponRes] = await Promise.all([
+        api.get<ShippingAddress[]>('/addresses'),
+        api.get<UserCoupon[]>('/user/coupons'),
+      ]);
       setAddresses(addrRes || []);
+      setCoupons(couponRes || []);
       const storedAddrId = Taro.getStorageSync('checkout_address');
       const def =
         (addrRes || []).find((a) => a.id === storedAddrId) ||
@@ -66,7 +73,17 @@ export default function CheckoutPage() {
 
   const subtotal = items.reduce((sum, i) => sum + i.price * i.quantity, 0);
   const shippingFee = subtotal >= 199 ? 0 : 12;
-  const total = subtotal + shippingFee;
+  const selectedCoupon = coupons.find((c) => c.code === selectedCouponCode);
+  const computedDiscount = selectedCoupon
+    ? Math.min(
+        selectedCoupon.type === 'fixed'
+          ? selectedCoupon.value
+          : Number(((subtotal * selectedCoupon.value) / 100).toFixed(2)),
+        selectedCoupon.max_discount || Infinity,
+        subtotal
+      )
+    : 0;
+  const total = subtotal + shippingFee - computedDiscount;
 
   const submit = async () => {
     if (!selectedAddrId) {
@@ -79,6 +96,7 @@ export default function CheckoutPage() {
         addressId: selectedAddrId,
         paymentMethod: 'wechat',
         remark,
+        couponCode: selectedCouponCode || undefined,
       });
       Taro.redirectTo({ url: `/pages/payment/index?orderId=${order.id}` });
     } catch (e) {
@@ -136,6 +154,34 @@ export default function CheckoutPage() {
               <Text className={styles.sub}>x{item.quantity}</Text>
             </View>
           ))}
+        </View>
+
+        <View className={styles.card}>
+          <Text className={styles.sectionTitle}>优惠券</Text>
+          {coupons.length === 0 ? (
+            <Text className={styles.couponEmpty}>暂无可用优惠券</Text>
+          ) : (
+            <View className={styles.couponList}>
+              <View
+                className={`${styles.couponItem} ${selectedCouponCode === '' ? styles.couponActive : ''}`}
+                onClick={() => setSelectedCouponCode('')}
+              >
+                <Text className={styles.couponName}>不使用优惠券</Text>
+              </View>
+              {coupons.map((c) => (
+                <View
+                  key={c.user_coupon_id}
+                  className={`${styles.couponItem} ${selectedCouponCode === c.code ? styles.couponActive : ''}`}
+                  onClick={() => setSelectedCouponCode(c.code)}
+                >
+                  <Text className={styles.couponName}>{c.name}</Text>
+                  <Text className={styles.couponDesc}>
+                    {c.type === 'fixed' ? `减${c.value}元` : `${c.value}折`} · 满{c.min_order_amount}可用
+                  </Text>
+                </View>
+              ))}
+            </View>
+          )}
         </View>
 
         <View className={styles.card}>

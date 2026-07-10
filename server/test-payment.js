@@ -173,6 +173,31 @@ async function run() {
   assert(reviews.data.list.length >= 1, 'review list');
   console.log('15. 商品评价成功');
 
+  // 16. 优惠券领取与我的券包
+  const couponList = await req('GET', '/coupons', null, auth);
+  assert(couponList.data.length >= 1, 'coupon list');
+  const coupon = couponList.data[0];
+  await req('POST', `/coupons/${coupon.id}/claim`, {}, auth);
+  const myCoupons = await req('GET', '/user/coupons', null, auth);
+  assert(myCoupons.data.some((c) => c.code === coupon.code), 'my coupon');
+  console.log('16. 优惠券领取成功');
+
+  // 17. 使用优惠券下单并校验抵扣金额
+  await req('POST', '/cart', {
+    productId: item.product_id, quantity: 1, selectedSize: 'M', selectedColor: '黑色',
+  }, auth);
+  cartList = await req('GET', '/cart', null, auth);
+  const item5 = cartList.data.items[0];
+  const order5 = await req('POST', '/orders', {
+    cartItemIds: [item5.id],
+    addressId: addr.data.id,
+    paymentMethod: 'wechat',
+    couponCode: coupon.code,
+  }, auth);
+  assert(order5.totalAmount === Number((order5.subtotal + order5.shippingFee - order5.discount).toFixed(2)), 'coupon total');
+  assert(order5.discount > 0, 'discount applied');
+  console.log('17. 优惠券抵扣成功，实付', order5.totalAmount);
+
   console.log('\n✅ 支付与订单生命周期测试全部通过');
 }
 

@@ -141,4 +141,25 @@ export interface Review {
   created_at: string;
 }
 
+export type CouponType = 'fixed' | 'percent';
+
+export interface Coupon {
+  id: string;
+  code: string;
+  name: string;
+  type: CouponType;
+  value: number;
+  min_order_amount: number;
+  max_discount: number;
+  start_time: string;
+  end_time: string;
+  status: 'active' | 'inactive';
+}
+
+export interface UserCoupon extends Coupon {
+  user_coupon_id: string;
+  status: 'unused' | 'used' | 'expired';
+  obtained_at: string;
+}
+
 

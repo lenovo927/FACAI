@@ -116,3 +116,40 @@
   font-size: $font-size-md;
   font-weight: $font-weight-semibold;
 }
+
+.couponEmpty {
+  font-size: $font-size-sm;
+  color: $color-text-tertiary;
+}
+
+.couponList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-sm;
+}
+
+.couponItem {
+  padding: $spacing-sm $spacing-md;
+  border: 2rpx solid $color-border-light;
+  border-radius: $radius-sm;
+  background: $color-bg-card;
+  min-width: 200rpx;
+}
+
+.couponActive {
+  border-color: $color-primary;
+  background: rgba($color-primary, 0.08);
+}
+
+.couponName {
+  font-size: $font-size-sm;
+  color: $color-text-primary;
+  display: block;
+}
+
+.couponDesc {
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+  margin-top: 4rpx;
+  display: block;
+}

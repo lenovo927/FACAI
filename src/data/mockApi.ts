@@ -139,6 +139,17 @@ let payments: Payment[] = [];
 
 let reviews: any[] = [];
 
+let userCoupons: any[] = [
+  { id: 'uc_001', user_id: 'user_001', coupon_id: 'coupon_001', status: 'unused' },
+  { id: 'uc_002', user_id: 'user_001', coupon_id: 'coupon_003', status: 'unused' },
+];
+
+const coupons = [
+  { id: 'coupon_001', code: 'NEW100', name: '新用户立减100元', type: 'fixed', value: 100, min_order_amount: 500, max_discount: 100, start_time: '2025-01-01T00:00:00Z', end_time: '2030-12-31T23:59:59Z', status: 'active' },
+  { id: 'coupon_002', code: 'VIP85', name: '会员85折', type: 'percent', value: 15, min_order_amount: 0, max_discount: 300, start_time: '2025-01-01T00:00:00Z', end_time: '2030-12-31T23:59:59Z', status: 'active' },
+  { id: 'coupon_003', code: 'SHIP0', name: '免运费券', type: 'fixed', value: 12, min_order_amount: 199, max_discount: 12, start_time: '2025-01-01T00:00:00Z', end_time: '2030-12-31T23:59:59Z', status: 'active' },
+];
+
 function parseQuery(url: string): Record<string, string> {
   const qs = url.split('?')[1] || '';
   return Object.fromEntries(new URLSearchParams(qs).entries());
@@ -253,6 +264,30 @@ export async function mockRequest<T = any>(
     return delay({ success: true }) as T;
   }
 
+  // 优惠券
+  if (cleanUrl === '/coupons' && method === 'GET') {
+    const claimedIds = userCoupons.filter((x) => x.user_id === mockUser.id).map((x) => x.coupon_id);
+    return delay(coupons.map((c) => ({ ...c, claimed: claimedIds.includes(c.id) }))) as T;
+  }
+  const couponClaimMatch = matchPath('/coupons/:id/claim', cleanUrl);
+  if (couponClaimMatch && method === 'POST') {
+    const cid = couponClaimMatch[0];
+    const c = coupons.find((x) => x.id === cid);
+    if (!c) throw new Error('优惠券不存在');
+    if (userCoupons.find((x) => x.user_id === mockUser.id && x.coupon_id === cid)) throw new Error('已领取过');
+    userCoupons.push({ id: `uc_${Date.now()}`, user_id: mockUser.id, coupon_id: cid, status: 'unused' });
+    return delay({ success: true }) as T;
+  }
+  if (cleanUrl === '/user/coupons' && method === 'GET') {
+    const rows = userCoupons
+      .filter((x) => x.user_id === mockUser.id && x.status === 'unused')
+      .map((x) => {
+        const c = coupons.find((y) => y.id === x.coupon_id)!;
+        return { ...c, user_coupon_id: x.id, status: x.status, obtained_at: new Date().toISOString() };
+      });
+    return delay(rows) as T;
+  }
+
   // 购物车
   if (cleanUrl === '/cart' && method === 'GET') {
     return delay({ items: cartItems }) as T;
@@ -340,7 +375,19 @@ export async function mockRequest<T = any>(
       };
     });
     const shippingFee = subtotal >= 199 ? 0 : 12;
-    const total = subtotal + shippingFee;
+    let discount = 0;
+    let appliedCoupon: any = null;
+    if (data.couponCode) {
+      const uc = userCoupons.find((x) => x.user_id === mockUser.id && x.status === 'unused' && coupons.find((c) => c.code === data.couponCode && c.id === x.coupon_id));
+      if (!uc) throw new Error('优惠券不可用');
+      const c = coupons.find((x) => x.code === data.couponCode)!;
+      if (subtotal < c.min_order_amount) throw new Error('订单金额不满足优惠券条件');
+      discount = c.type === 'fixed' ? c.value : Number(((subtotal * c.value) / 100).toFixed(2));
+      if (c.max_discount) discount = Math.min(discount, c.max_discount);
+      discount = Math.min(discount, subtotal);
+      appliedCoupon = uc.id;
+    }
+    const total = subtotal + shippingFee - discount;
     const order: Order = {
       id: `order_${Date.now()}`,
       order_no: `FC${Date.now()}`,
@@ -350,13 +397,17 @@ export async function mockRequest<T = any>(
       payment_method: data.paymentMethod,
       subtotal,
       shipping_fee: shippingFee,
-      discount: 0,
+      discount,
       total_amount: total,
       status: 'pending',
       remark: data.remark,
       created_at: new Date().toISOString(),
     };
     orders.unshift(order);
+    if (appliedCoupon) {
+      const uc = userCoupons.find((x) => x.id === appliedCoupon);
+      if (uc) uc.status = 'used';
+    }
     cartItems = cartItems.filter((c) => !data.cartItemIds?.includes(c.id));
     return delay(order) as T;
   }

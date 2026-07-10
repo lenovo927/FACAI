@@ -245,10 +245,97 @@ app.post('/api/products/:id/reviews', async (req, res) => {
   } catch (e) { res.status(500).json({ code: 500, message: e.message, data: null, timestamp: Date.now() }); }
 });
 
+
+  // ========== 优惠券 ==========
+async function validateAndApplyCoupon(couponCode, userId, subtotal, q = query) {
+  if (!couponCode) return { discount: 0, userCouponId: null };
+  const coupons = await q(
+    `SELECT c.*, uc.id as user_coupon_id FROM coupons c
+     LEFT JOIN user_coupons uc ON c.id = uc.coupon_id AND uc.user_id = ? AND uc.status = 'unused'
+     WHERE c.code = ? AND c.status = 'active' AND (c.start_time IS NULL OR c.start_time <= NOW()) AND (c.end_time IS NULL OR c.end_time >= NOW())`,
+    [userId, couponCode]
+  );
+  if (!coupons.length) throw new Error('优惠券不存在或不可用');
+  const c = coupons[0];
+  if (!c.user_coupon_id) throw new Error('您未领取该优惠券');
+  if (Number(subtotal) < Number(c.min_order_amount)) throw new Error(`订单满 ${c.min_order_amount} 可用`);
+  let discount = 0;
+  if (c.type === 'fixed') discount = Number(c.value);
+  else if (c.type === 'percent') discount = Number((subtotal * Number(c.value) / 100).toFixed(2));
+  if (Number(c.max_discount) > 0) discount = Math.min(discount, Number(c.max_discount));
+  discount = Math.min(discount, subtotal);
+  return { discount, userCouponId: c.user_coupon_id };
+}
+
+app.get('/api/coupons', async (req, res) => {
+  try {
+    const userId = getCurrentUserId(req);
+    let claimed = [];
+    if (userId) {
+      const rows = await query('SELECT coupon_id FROM user_coupons WHERE user_id = ?', [userId]);
+      claimed = rows.map((r) => r.coupon_id);
+    }
+    const rows = await query(
+      `SELECT c.*, (c.total_count - COUNT(uc.id)) as remaining FROM coupons c
+       LEFT JOIN user_coupons uc ON c.id = uc.coupon_id
+       WHERE c.status = 'active' AND (c.start_time IS NULL OR c.start_time <= NOW()) AND (c.end_time IS NULL OR c.end_time >= NOW())
+       GROUP BY c.id
+       HAVING c.total_count = 0 OR remaining > 0
+       ORDER BY c.created_at DESC`
+    );
+    res.json({
+      code: 200,
+      message: 'success',
+      data: rows.map((r) => ({ ...r, claimed: claimed.includes(r.id) })),
+      timestamp: Date.now(),
+    });
+  } catch (e) { res.status(500).json({ code: 500, message: e.message, data: null, timestamp: Date.now() }); }
+});
+
+app.post('/api/coupons/:id/claim', async (req, res) => {
+  try {
+    const userId = getCurrentUserId(req);
+    if (!userId) return res.status(401).json({ code: 401, message: '请先登录', data: null, timestamp: Date.now() });
+    const couponId = req.params.id;
+    await withTransaction(async (q) => {
+      const coupons = await q(
+        `SELECT c.*, COUNT(uc.id) as claimed_count FROM coupons c
+         LEFT JOIN user_coupons uc ON c.id = uc.coupon_id
+         WHERE c.id = ? AND c.status = 'active' AND (c.end_time IS NULL OR c.end_time >= NOW())
+         GROUP BY c.id FOR UPDATE`,
+        [couponId]
+      );
+      if (!coupons.length) throw new Error('优惠券不存在');
+      const c = coupons[0];
+      if (Number(c.total_count) > 0 && Number(c.claimed_count) >= Number(c.total_count)) throw new Error('优惠券已领完');
+      const existing = await q('SELECT id FROM user_coupons WHERE user_id = ? AND coupon_id = ? LIMIT 1', [userId, couponId]);
+      if (existing.length) throw new Error('您已领取过该优惠券');
+      const id = generateId('uc_');
+      await q('INSERT INTO user_coupons (id, user_id, coupon_id, status) VALUES (?, ?, ?, \'unused\')', [id, userId, couponId]);
+    });
+    res.json({ code: 200, message: '领取成功', data: { success: true }, timestamp: Date.now() });
+  } catch (e) { res.status(500).json({ code: 500, message: e.message, data: null, timestamp: Date.now() }); }
+});
+
+app.get('/api/user/coupons', async (req, res) => {
+  try {
+    const userId = getCurrentUserId(req);
+    if (!userId) return res.status(401).json({ code: 401, message: '请先登录', data: null, timestamp: Date.now() });
+    const rows = await query(
+      `SELECT uc.id as user_coupon_id, uc.status, uc.obtained_at, c.* FROM user_coupons uc
+       JOIN coupons c ON uc.coupon_id = c.id
+       WHERE uc.user_id = ? AND uc.status = 'unused' AND (c.end_time IS NULL OR c.end_time >= NOW())
+       ORDER BY uc.obtained_at DESC`,
+      [userId]
+    );
+    res.json({ code: 200, message: 'success', data: rows, timestamp: Date.now() });
+  } catch (e) { res.status(500).json({ code: 500, message: e.message, data: null, timestamp: Date.now() }); }
+});
+
 // ========== 用户 ==========
 app.post('/api/auth/login', async (req, res) => {
-  try {
-    const { phone, password } = req.body;
+   try {
+     const { phone, password } = req.body;
     const clientIp = req.headers['x-forwarded-for'] || req.ip || 'unknown';
     const userAgent = req.headers['user-agent'] || '';
     const rows = await query('SELECT * FROM users WHERE phone = ? AND password = ?', [phone, password]);
@@ -671,8 +758,7 @@ app.post('/api/orders', async (req, res) => {
 
       // 3. 运费与优惠
       const shippingFee = subtotal >= FREE_SHIPPING_THRESHOLD ? 0 : SHIPPING_FEE;
-      let discount = 0;
-      // TODO: couponCode 校验与抵扣
+      const { discount, userCouponId } = await validateAndApplyCoupon(couponCode, userId, subtotal, q);
       const totalAmount = Number((subtotal + shippingFee - discount).toFixed(2));
 
       // 4. 写入订单
@@ -682,6 +768,11 @@ app.post('/api/orders', async (req, res) => {
         'INSERT INTO orders (id, order_no, user_id, payment_method, subtotal, shipping_fee, discount, total_amount, status, address_id, remark) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         [orderId, orderNo, userId, paymentMethod, subtotal, shippingFee, discount, totalAmount, 'pending', addressId || null, remark]
       );
+
+      // 5. 标记优惠券已使用
+      if (userCouponId) {
+        await q('UPDATE user_coupons SET status = \'used\', used_time = NOW(), order_id = ? WHERE id = ?', [orderId, userCouponId]);
+      }
 
       // 5. 写入订单明细并扣减库存（原子性）
       for (const item of orderItems) {
