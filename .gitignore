@@ -22,3 +22,20 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Environment variables & secrets
+.env
+.env.*
+!.env.example
+server/.env
+server/.env.*
+!server/.env.example
+
+# Runtime / local data
+.pai/
+mysql_data/
+data/
+uploads/
+coverage/
+*.pid
+*.seed
